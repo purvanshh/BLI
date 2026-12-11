@@ -1,0 +1,186 @@
+@import "tailwindcss";
+
+/*
+ * Design tokens. Neutral paper-and-ink palette; colour is reserved for
+ * meaning (contradiction type, severity, highlight) and always paired
+ * with a word or icon.
+ */
+:root {
+  color-scheme: light;
+
+  --paper: #f7f6f2;
+  --surface: #ffffff;
+  --surface-sunk: #f1efe9;
+  --ink: #1b1a17;
+  --ink-2: #4a4740;
+  --ink-3: #75716a;
+  --ink-4: #a29e95;
+  --rule: #e3e0d7;
+  --rule-strong: #cdc9bd;
+
+  --accent: #1f3b5c;
+  --accent-ink: #ffffff;
+  --accent-soft: #e8edf3;
+  --focus: #2c5d91;
+
+  --direct: #9a2a2a;
+  --direct-soft: #f7ebe8;
+  --direct-rule: #e6c9c3;
+  --inferential: #8a5a0b;
+  --inferential-soft: #faf1df;
+  --inferential-rule: #ead7ae;
+  --dismissed: #5c6670;
+  --dismissed-soft: #eef0f1;
+  --dismissed-rule: #d5dadf;
+
+  --ok: #2f6b45;
+  --ok-soft: #e7f1ea;
+  --warn: #8a5a0b;
+  --warn-soft: #faf1df;
+  --danger: #9a2a2a;
+  --danger-soft: #f7ebe8;
+
+  --mark: #fde9a6;
+  --mark-strong: #f8d466;
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-surface-sunk: var(--surface-sunk);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-ink-4: var(--ink-4);
+  --color-rule: var(--rule);
+  --color-rule-strong: var(--rule-strong);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-focus: var(--focus);
+  --color-direct: var(--direct);
+  --color-direct-soft: var(--direct-soft);
+  --color-direct-rule: var(--direct-rule);
+  --color-inferential: var(--inferential);
+  --color-inferential-soft: var(--inferential-soft);
+  --color-inferential-rule: var(--inferential-rule);
+  --color-dismissed: var(--dismissed);
+  --color-dismissed-soft: var(--dismissed-soft);
+  --color-dismissed-rule: var(--dismissed-rule);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-mark: var(--mark);
+  --color-mark-strong: var(--mark-strong);
+
+  --font-sans: "IBM Plex Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Source Serif 4 Variable", ui-serif, Georgia, serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+
+  --animate-fade-in: fade-in 180ms ease-out;
+  --animate-rise: rise 220ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  --animate-mark: mark-pulse 1.4s ease-out;
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes mark-pulse {
+  0% { background-color: var(--mark-strong); }
+  100% { background-color: var(--mark); }
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-feature-settings: "kern", "liga";
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: var(--mark);
+  color: var(--ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Quiet scrollbars inside the transcript panels. */
+.scroll-quiet {
+  scrollbar-width: thin;
+  scrollbar-color: var(--rule-strong) transparent;
+}
+
+mark.quote-mark {
+  background: var(--mark);
+  color: inherit;
+  border-radius: 2px;
+  padding: 0 1px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+mark.quote-mark[data-pulse="true"] {
+  animation: var(--animate-mark);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/*
+ * Print: a clean cross-examination memo. Interactive chrome, transcript
+ * panels and filters are hidden; every finding is printed in full.
+ */
+.print-only {
+  display: none;
+}
+
+@media print {
+  @page {
+    margin: 18mm 16mm;
+  }
+  body {
+    background: #fff;
+    font-size: 10.5pt;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+  .print-flat {
+    position: static !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    box-shadow: none !important;
+  }
+  .print-avoid-break {
+    break-inside: avoid;
+  }
+}
