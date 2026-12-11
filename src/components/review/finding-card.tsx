@@ -1,7 +1,7 @@
 "use client";
 
 import { clsx } from "clsx";
-import { ArrowRightLeft, Scale } from "lucide-react";
+import { Scale } from "lucide-react";
 import { forwardRef } from "react";
 import { citationLabel } from "@/lib/domain/labels";
 import type { Citation, Finding } from "@/lib/domain/types";
@@ -14,19 +14,18 @@ export interface DepositionDates {
   b: string;
 }
 
-function QuoteBlock({ citation, date, accent }: { citation: Citation; date: string; accent: string }) {
+function QuoteBlock({ citation, date }: { citation: Citation; date: string }) {
   return (
     <figure className="min-w-0">
-      <figcaption className="mb-1 flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.06em] text-ink-3">
-        <span className={clsx("inline-block h-[9px] w-[2px]", accent)} aria-hidden />
+      <figcaption className="mb-1 font-mono text-[13px] text-ink-3">
         {citationLabel(citation.side, date, citation.number)}
         {citation.correctedFrom ? (
-          <span className="normal-case tracking-normal text-ink-4" title={`The model cited ${citation.correctedFrom}; the quote was found here.`}>
-            (re-cited)
+          <span className="ml-2 font-sans text-ink-4" title={`The model cited ${citation.correctedFrom}; the quote was found here.`}>
+            re-cited
           </span>
         ) : null}
       </figcaption>
-      <blockquote className="font-serif text-[15px] leading-[1.5] text-ink">
+      <blockquote className="font-serif text-[16px] leading-[1.5] text-ink">
         “{citation.quote.replace(/^["“]|["”]$/g, "")}”
       </blockquote>
     </figure>
@@ -66,24 +65,11 @@ export const FindingCard = forwardRef<HTMLElement, FindingCardProps>(function Fi
       }}
       data-finding-id={f.id}
       className={clsx(
-        "group relative cursor-pointer scroll-mt-28 rounded-md border bg-surface pl-5 pr-4 py-4 outline-none transition-[border-color,box-shadow,background-color] duration-150 print-avoid-break",
-        "focus-visible:ring-2 focus-visible:ring-focus/50",
-        selected
-          ? clsx(style.rule, "shadow-[0_1px_0_rgba(27,26,23,0.04),0_6px_18px_-10px_rgba(27,26,23,0.25)]")
-          : "border-rule hover:border-rule-strong",
+        "card-lift relative cursor-pointer scroll-mt-28 rounded-md border bg-surface px-5 py-4 outline-none print-avoid-break",
+        selected ? "border-ink/55 shadow-[0_8px_24px_-14px_rgba(27,26,23,0.35)]" : "border-rule",
       )}
     >
-      <span
-        aria-hidden
-        className={clsx(
-          "absolute inset-y-[-1px] left-[-1px] w-[3px] rounded-l-md transition-opacity",
-          style.bar,
-          selected ? "opacity-100" : "opacity-70",
-        )}
-      />
-
       <header className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <span className="font-mono text-[11px] text-ink-4">{String(index + 1).padStart(2, "0")}</span>
         <TypeLabel type={f.type} />
         <SeverityTag severity={f.severity} title={f.severityReason} />
         <span className="ml-auto">
@@ -91,31 +77,31 @@ export const FindingCard = forwardRef<HTMLElement, FindingCardProps>(function Fi
         </span>
       </header>
 
-      <p className="mt-2.5 text-[14px] leading-relaxed text-ink-2">{f.explanation}</p>
+      <p className="mt-3 text-[15px] leading-relaxed text-ink-2">{f.explanation}</p>
 
-      <div className="mt-3.5 grid gap-3 sm:grid-cols-[1fr_auto_1fr] sm:gap-4">
-        <QuoteBlock citation={f.a} date={dates.a} accent={style.bar} />
-        <ArrowRightLeft aria-hidden className="hidden size-3.5 self-center text-ink-4 sm:block" />
-        <QuoteBlock citation={f.b} date={dates.b} accent={style.bar} />
+      <div className="mt-4 grid gap-4 border-t border-rule pt-4 sm:grid-cols-2 sm:gap-6">
+        <QuoteBlock citation={f.a} date={dates.a} />
+        <QuoteBlock citation={f.b} date={dates.b} />
       </div>
 
       {f.bridge ? (
-        <div className={clsx("mt-3.5 rounded-[4px] border px-3 py-2 text-[13px] leading-snug", style.soft, style.rule)}>
-          <span className={clsx("font-semibold", style.text)}>Bridging assumption. </span>
-          <span className="text-ink-2">{f.bridge}</span>
-        </div>
+        <p className="mt-4 text-[14px] leading-relaxed text-ink-2">
+          <span className={clsx("font-semibold", style.text)}>Bridging assumption: </span>
+          {f.bridge}
+        </p>
       ) : null}
 
-      <footer className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-ink-3">
+      <footer className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-ink-3">
         <span>{f.severityReason}</span>
         {override ? (
           <span className="inline-flex items-center gap-1" title={override.detail}>
             <Scale aria-hidden className="size-3.5" />
-            Model said {override.from === "inferential" ? "inferred" : override.from.replace("_", " ")}; rule reclassified: {override.detail.charAt(0).toLowerCase() + override.detail.slice(1)}
+            Model said {override.from === "inferential" ? "inferred" : override.from.replace("_", " ")}; reclassified by rule:{" "}
+            {override.detail.charAt(0).toLowerCase() + override.detail.slice(1)}
           </span>
         ) : null}
         {onJump ? (
-          <span className="flex w-full gap-3 pt-1 lg:hidden">
+          <span className="flex w-full gap-1 pt-1 lg:hidden">
             {(["A", "B"] as const).map((side) => (
               <button
                 key={side}
@@ -124,7 +110,7 @@ export const FindingCard = forwardRef<HTMLElement, FindingCardProps>(function Fi
                   e.stopPropagation();
                   onJump(side);
                 }}
-                className="text-[12px] font-medium text-accent underline decoration-accent/30 underline-offset-2"
+                className="link-draw inline-flex min-h-11 items-center px-2 first:pl-0 text-[14px] font-medium text-accent"
               >
                 Show {citationLabel(side, side === "A" ? dates.a : dates.b, side === "A" ? f.a.number : f.b.number)}
               </button>

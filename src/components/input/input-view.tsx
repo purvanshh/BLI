@@ -81,30 +81,33 @@ export function InputView({
 
   return (
     <div className="mx-auto w-full max-w-[1280px] px-4 pb-16 sm:px-6">
-      <div className="flex flex-wrap items-end justify-between gap-4 pt-8 pb-6 sm:pt-10">
-        <div className="max-w-2xl">
-          <h1 className="font-serif text-[28px] font-semibold leading-[1.15] tracking-[-0.01em] text-ink sm:text-[32px]">
-            Where did the story change?
+      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-5 pt-10 pb-8 sm:pt-14">
+        <div className="max-w-[680px]">
+          <h1 className="enter-rise font-serif text-[30px] font-semibold leading-[1.1] tracking-[-0.015em] text-ink sm:text-[40px]">
+            Deposition contradiction review for trial lawyers
           </h1>
-          <p className="mt-2 text-[15px] leading-relaxed text-ink-2">
-            Paste two depositions from the same witness. You get every contradiction, cited to the exact question
-            and answer, separated into direct and inferred, and ranked by how sure and how damaging it is.
+          <p className="enter-rise enter-rise-1 mt-4 max-w-[60ch] text-[16px] leading-relaxed text-ink-2">
+            Paste two transcripts from one witness. Each changed answer comes back cited to its question number,
+            sorted into direct or inferred, with a confidence score you can trace rule by rule.
+          </p>
+          <p className="enter-rise enter-rise-2 mt-3 text-[13.5px] text-ink-3">
+            Plain Q:/A: text, up to 60,000 characters a transcript. Every quote is checked word for word.
           </p>
         </div>
-        <Button variant="secondary" onClick={onLoadSample}>
+        <Button variant="secondary" onClick={onLoadSample} className="enter-rise enter-rise-3">
           <BookOpenText aria-hidden className="size-4" />
-          Load sample
+          Load the sample case
         </Button>
       </div>
 
       {mode === "demo" ? (
-        <div className="mb-5 flex items-start gap-2.5 rounded-md border border-inferential-rule bg-inferential-soft px-4 py-3 text-[13.5px] leading-relaxed text-ink-2">
-          <Info aria-hidden className="mt-[2px] size-4 shrink-0 text-inferential" />
+        <div className="mb-5 flex items-start gap-2.5 rounded-md border border-rule bg-surface px-4 py-3 text-[14px] leading-relaxed text-ink-2">
+          <Info aria-hidden className="mt-[3px] size-4 shrink-0 text-inferential" />
           <p>
             <b className="font-semibold text-ink">Demo mode.</b> No API key is configured, so the sample transcripts
             run on a recorded model response. Quote verification, classification rules and scoring still run live.
-            Add <code className="rounded bg-surface px-1 font-mono text-[12px]">OPENAI_API_KEY</code> to{" "}
-            <code className="rounded bg-surface px-1 font-mono text-[12px]">.env</code> to analyse your own transcripts.
+            Add <code className="rounded bg-surface px-1 font-mono text-[13px]">OPENAI_API_KEY</code> to{" "}
+            <code className="rounded bg-surface px-1 font-mono text-[13px]">.env</code> to analyse your own transcripts.
           </p>
         </div>
       ) : null}
@@ -155,17 +158,17 @@ export function InputView({
             maxLength={1000}
             autoComplete="off"
           />
-          <p className="mt-1.5 text-[12px] text-ink-3">
+          <p className="mt-1.5 text-[13px] text-ink-3">
             Any finding that touches one of these is ranked high severity.
           </p>
         </div>
 
-        <div className="sticky bottom-0 z-10 -mx-4 mt-5 border-t border-rule bg-paper/95 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-paper/80 sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:px-0 sm:py-0 sm:backdrop-blur-none">
+        <div className="sticky bottom-0 z-10 -mx-4 mt-6 border-t border-rule bg-paper px-4 py-3 sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:px-0 sm:py-0">
           <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
             <p aria-live="polite" className="mr-auto text-[13px] text-ink-3">
               {demoBlocked ? (
                 <span className="text-warn">
-                  Demo mode can only analyse the sample. Load the sample, or add an API key for your own transcripts.
+                  Demo mode compares only the sample case. Load it, or add an API key to compare your own transcripts.
                 </span>
               ) : bothParsed ? (
                 <>
@@ -178,12 +181,12 @@ export function InputView({
                 "Both transcripts are required."
               )}
             </p>
-            <span className="hidden items-center gap-1 text-[12px] text-ink-4 md:inline-flex">
+            <span className="hidden items-center gap-1 text-[13px] text-ink-4 md:inline-flex">
               <Kbd>⌘</Kbd>
               <Kbd>Enter</Kbd>
             </span>
-            <Button type="submit" variant="primary" size="lg" className="min-w-[160px]">
-              Analyze
+            <Button type="submit" variant="primary" size="lg" className="w-full sm:w-auto sm:min-w-[200px]">
+              Compare depositions
               <ArrowRight aria-hidden className="size-4" />
             </Button>
           </div>

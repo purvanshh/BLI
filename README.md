@@ -37,8 +37,8 @@ Configuration (`.env`): `OPENAI_API_KEY`, `OPENAI_MODEL` (default `gpt-5.4-mini`
 
 ## Using it
 
-1. **Input.** Paste or upload (.txt, drag-and-drop works) two transcripts in plain `Q:` / `A:` form. Witness and date are read from a "Deposition of … — date" caption when present. Each panel shows a live count of parsed Q/A pairs, or tells you why it found none. Add optional **Key people and places**: findings that touch them rank high severity. **Load sample** fills in the original app's transcripts.
-2. **Analyze.** A step tracker (Parsing → Finding candidates → Verifying quotes → Scoring) is driven by real server events. You can cancel at any point. A live run takes about 15–45 seconds.
+1. **Input.** Paste or upload (.txt, drag-and-drop works) two transcripts in plain `Q:` / `A:` form. Witness and date are read from a "Deposition of … — date" caption when present. Each panel shows a live count of parsed Q/A pairs, or tells you why it found none. Add optional **Key people and places**: findings that touch them rank high severity. **Load the sample case** fills in the original app's transcripts.
+2. **Compare depositions.** A step tracker (Parsing → Finding candidates → Verifying quotes → Scoring) is driven by real server events. You can cancel at any point. A live run takes about 15–45 seconds.
 3. **Review.** Three columns: Deposition A | findings | Deposition B.
    - **Click a finding**: both cited answers scroll into view in the transcript panels, with the exact quoted words highlighted.
    - **J / K** move between findings, and **Esc** clears the selection.
@@ -46,7 +46,7 @@ Configuration (`.env`): `OPENAI_API_KEY`, `OPENAI_MODEL` (default `gpt-5.4-mini`
    - Filter by type and severity. Sort by severity, confidence or transcript order.
    - **Dismissed (n)** is collapsed at the bottom. It holds every ruled-out candidate with its reason, so you can audit what the tool threw away.
    - The summary line shows the counts and a **hedging drift** note: a credibility signal, not a contradiction type.
-4. **Export.** **Copy memo** (Markdown cross-examination memo with citations), **.md** download, or **Print**, which has a dedicated print stylesheet.
+4. **Export.** **Copy the memo** (Markdown cross-examination memo with citations), **Download .md**, or **Print the memo**, which has a dedicated print stylesheet.
 
 Inputs and the last result persist in the browser, so a refresh loses nothing. On a phone, the three columns become tabs.
 
@@ -212,7 +212,7 @@ The rate limiter keeps its state in memory, which is correct for the single-cont
 **End to end:** the Docker image was built from a clean export of the repository and driven in a real browser.
 
 - **Demo mode:**
-  - Load sample → analyze → click-to-highlight → Why popover → J/K → dismissed section.
+  - Load the sample case → compare → click-to-highlight → Why popover → J/K → dismissed section.
   - Persistence across a refresh, and .txt upload with caption autofill.
   - Rejection of a non-text file, the confirm dialogs, and the demo-mode guard.
   - Mobile at 390px with no horizontal scroll, and the print memo.

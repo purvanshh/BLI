@@ -26,11 +26,11 @@ export function WhyPopover({ finding }: { finding: Finding }) {
           type="button"
           onClick={(e) => e.stopPropagation()}
           onKeyDown={(e) => e.stopPropagation()}
-          className="group inline-flex items-center gap-1.5 rounded-[4px] border border-rule bg-surface px-2 py-[3px] text-[12.5px] transition-colors hover:border-rule-strong hover:bg-surface-sunk"
+          className="group inline-flex items-center gap-1.5 rounded-[4px] border border-rule bg-surface px-2 py-[3px] text-[13.5px] transition-colors hover:border-rule-strong hover:bg-surface-sunk"
           aria-label={`Why confidence ${finding.confidence}? Show scoring factors`}
         >
           <ConfidenceText band={finding.band} confidence={finding.confidence} />
-          <span className="inline-flex items-center gap-0.5 text-[12px] text-accent underline decoration-accent/30 underline-offset-2 group-hover:decoration-accent">
+          <span className="inline-flex items-center gap-0.5 text-[13px] text-accent underline decoration-accent/30 underline-offset-2 group-hover:decoration-accent">
             Why {finding.confidence}?
           </span>
         </button>
@@ -38,19 +38,19 @@ export function WhyPopover({ finding }: { finding: Finding }) {
       <PopoverContent className="w-[min(360px,calc(100vw-24px))]" onClick={(e) => e.stopPropagation()}>
         <div className="border-b border-rule px-4 pt-3 pb-2.5">
           <div className="font-serif text-[15px] font-semibold text-ink">Why {finding.confidence}?</div>
-          <p className="mt-0.5 text-[12px] leading-snug text-ink-3">
+          <p className="mt-0.5 text-[13px] leading-snug text-ink-3">
             Confidence that this is a real contradiction, computed by fixed rules from the quotes. The model does not
             choose this number.
           </p>
         </div>
-        <table className="w-full text-[12.5px]">
+        <table className="w-full text-[13.5px]">
           <tbody>
             {finding.factors.map((f) => (
               <tr key={f.code} className="border-b border-rule/70 last:border-0 align-top">
-                <td className="w-7 py-2 pl-4 font-mono text-[11px] text-ink-3">{f.code}</td>
+                <td className="w-7 py-2 pl-4 font-mono text-[13px] text-ink-3">{f.code}</td>
                 <td className="py-2 pr-2">
                   <div className={clsx("font-medium", f.points === 0 ? "text-ink-3" : "text-ink")}>{f.label}</div>
-                  <div className="text-[11.5px] leading-snug text-ink-3">{f.detail}</div>
+                  <div className="text-[13px] leading-snug text-ink-3">{f.detail}</div>
                 </td>
                 <td
                   className={clsx(
@@ -64,7 +64,7 @@ export function WhyPopover({ finding }: { finding: Finding }) {
             ))}
           </tbody>
         </table>
-        <div className="flex items-center justify-between border-t border-rule-strong bg-surface-sunk/60 px-4 py-2.5 text-[12.5px]">
+        <div className="flex items-center justify-between border-t border-rule-strong bg-surface-sunk/60 px-4 py-2.5 text-[13.5px]">
           <span className="text-ink-2">
             {clamped ? (
               <>
@@ -77,7 +77,7 @@ export function WhyPopover({ finding }: { finding: Finding }) {
           </span>
           <span className="font-mono text-[14px] font-semibold tabular-nums text-ink">{finding.confidence}</span>
         </div>
-        <div className="flex gap-2 px-4 py-2.5 text-[11.5px] leading-snug text-ink-3">
+        <div className="flex gap-2 px-4 py-2.5 text-[13px] leading-snug text-ink-3">
           <HelpCircle aria-hidden className="mt-[1px] size-3.5 shrink-0" />
           <span>
             Bands: 75+ Strong, 50–74 Moderate, under 50 Weak. Never 100: testimony is natural language. Weights are

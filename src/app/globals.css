@@ -91,7 +91,12 @@
 }
 
 @keyframes rise {
-  from { opacity: 0; transform: translateY(4px); }
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes enter {
+  from { opacity: 0; transform: translateY(12px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
@@ -139,6 +144,90 @@ mark.quote-mark {
 
 mark.quote-mark[data-pulse="true"] {
   animation: var(--animate-mark);
+}
+
+/*
+ * Motion layer: buttons step and press, linked cards lift, links draw
+ * their underline, the first screen enters once. Hover moves only for a
+ * fine pointer; transform and opacity only; no bounce.
+ */
+:root {
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.btn-motion {
+  transition:
+    background-color 150ms var(--ease),
+    border-color 150ms var(--ease),
+    color 150ms var(--ease),
+    transform 150ms var(--ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  .btn-motion:not(:disabled):hover {
+    transform: translateY(-1px);
+  }
+  .card-lift:hover {
+    transform: translateY(-2px);
+    border-color: var(--rule-strong);
+    box-shadow: 0 10px 24px -16px rgba(27, 26, 23, 0.28);
+  }
+}
+.btn-motion:not(:disabled):active {
+  transform: translateY(1px) scale(0.985);
+  transition-duration: 90ms;
+}
+
+.card-lift {
+  transition:
+    transform 180ms var(--ease),
+    border-color 180ms var(--ease),
+    box-shadow 180ms var(--ease);
+}
+
+/* Links: a faint hairline at rest, an ink line draws left to right on hover. */
+.link-draw {
+  background-image: linear-gradient(currentColor, currentColor), linear-gradient(color-mix(in srgb, currentColor 28%, transparent), color-mix(in srgb, currentColor 28%, transparent));
+  background-size: 0% 1px, 100% 1px;
+  background-position: 0 100%, 0 100%;
+  background-repeat: no-repeat;
+  transition: background-size 150ms var(--ease);
+}
+.link-draw:hover,
+.link-draw:focus-visible {
+  background-size: 100% 1px, 100% 1px;
+}
+
+/* The first screen arrives once: the heading, then what follows it. */
+.enter-rise {
+  animation: enter 520ms var(--ease-enter) both;
+}
+.enter-rise-1 {
+  animation-delay: 60ms;
+}
+.enter-rise-2 {
+  animation-delay: 140ms;
+}
+.enter-rise-3 {
+  animation-delay: 220ms;
+}
+
+/* Skip link: off-screen until the first Tab. */
+.skip-link {
+  position: absolute;
+  left: 16px;
+  top: 10px;
+  z-index: 60;
+  transform: translateY(-200%);
+  border-radius: 5px;
+  background: var(--ink);
+  color: #fff;
+  padding: 10px 14px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.skip-link:focus-visible {
+  transform: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

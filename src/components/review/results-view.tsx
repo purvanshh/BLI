@@ -52,7 +52,7 @@ function Segmented<T extends string>({
           aria-checked={value === o.value}
           onClick={() => onChange(o.value)}
           className={clsx(
-            "h-7 rounded-[3px] px-2.5 text-[12.5px] font-medium transition-colors",
+            "h-8 rounded-[3px] px-3 text-[13.5px] font-medium transition-colors max-sm:h-10",
             value === o.value ? "bg-ink text-white" : "text-ink-2 hover:bg-surface-sunk hover:text-ink",
           )}
         >
@@ -226,7 +226,7 @@ export function ResultsView({
           <div className="min-w-0">
             <h1 className="font-serif text-[22px] font-semibold leading-tight text-ink sm:text-[24px]">
               {witness || "Witness"}
-              <span className="font-normal text-ink-3">: {labelA} vs {labelB}</span>
+              <span className="font-normal text-ink-3">: <span className="whitespace-nowrap">{labelA}</span> vs <span className="whitespace-nowrap">{labelB}</span></span>
             </h1>
             <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13.5px] text-ink-2">
               <span>
@@ -254,24 +254,24 @@ export function ResultsView({
             </p>
           </div>
           <div className="no-print flex flex-wrap items-center gap-2">
-            <Button size="sm" onClick={copyMemo} aria-label="Copy cross-examination memo as Markdown">
+            <Button size="sm" onClick={copyMemo}>
               {copied ? <Check aria-hidden className="size-3.5 text-ok" /> : <ClipboardCopy aria-hidden className="size-3.5" />}
-              {copied ? "Copied" : "Copy memo"}
+              {copied ? "Copied" : "Copy the memo"}
             </Button>
-            <Button size="sm" onClick={downloadMemo} aria-label="Download memo as a Markdown file">
+            <Button size="sm" onClick={downloadMemo}>
               <Download aria-hidden className="size-3.5" />
-              .md
+              Download .md
             </Button>
-            <Button size="sm" onClick={print} aria-label="Print memo">
+            <Button size="sm" onClick={print}>
               <Printer aria-hidden className="size-3.5" />
-              Print
+              Print the memo
             </Button>
           </div>
         </div>
       </div>
 
       {/* Toolbar */}
-      <div className="no-print border-b border-rule bg-paper/95 backdrop-blur supports-[backdrop-filter]:bg-paper/80">
+      <div className="no-print border-b border-rule bg-paper">
         <div className="mx-auto flex max-w-[1680px] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 sm:px-6">
           <Segmented<TypeFilter>
             label="Filter by type"
@@ -284,7 +284,7 @@ export function ResultsView({
             ]}
           />
           <div role="group" aria-label="Filter by severity" className="inline-flex items-center gap-1">
-            <span className="mr-1 text-[12px] text-ink-3">Severity</span>
+            <span className="mr-1 text-[13px] text-ink-3">Severity</span>
             {(["high", "medium", "low"] as const).map((s) => (
               <button
                 key={s}
@@ -292,7 +292,7 @@ export function ResultsView({
                 aria-pressed={sevFilter.has(s)}
                 onClick={() => toggleSev(s)}
                 className={clsx(
-                  "h-7 rounded-[4px] border px-2 text-[12.5px] font-medium capitalize transition-colors",
+                  "h-9 rounded-[4px] border px-2.5 text-[13.5px] font-medium capitalize transition-colors max-sm:h-11",
                   sevFilter.has(s) ? "border-ink-3 bg-surface text-ink" : "border-rule text-ink-4 line-through hover:text-ink-3",
                 )}
               >
@@ -300,19 +300,19 @@ export function ResultsView({
               </button>
             ))}
           </div>
-          <label className="inline-flex items-center gap-2 text-[12px] text-ink-3">
+          <label className="inline-flex items-center gap-2 text-[13px] text-ink-3">
             Sort
             <select
               value={sort}
               onChange={(e) => setSort(e.target.value as SortKey)}
-              className="h-7 rounded-[4px] border border-rule-strong bg-surface px-2 text-[12.5px] text-ink focus:border-focus focus:outline-none"
+              className="h-9 rounded-[4px] border border-rule-strong bg-surface px-2 text-[13.5px] text-ink focus:border-focus focus:outline-none max-sm:h-11"
             >
               <option value="severity">Severity, then confidence</option>
               <option value="confidence">Confidence</option>
               <option value="transcript">Transcript order</option>
             </select>
           </label>
-          <span className="ml-auto hidden items-center gap-1.5 text-[12px] text-ink-3 md:inline-flex">
+          <span className="ml-auto hidden items-center gap-1.5 text-[13px] text-ink-3 md:inline-flex">
             <Kbd>J</Kbd>
             <Kbd>K</Kbd> to move between findings · click a finding to show both answers
           </span>
@@ -336,7 +336,7 @@ export function ResultsView({
               aria-selected={tab === key}
               onClick={() => setTab(key)}
               className={clsx(
-                "relative h-10 flex-1 truncate px-2 text-[13px] font-medium",
+                "relative h-12 flex-1 truncate px-2 text-[14px] font-medium",
                 tab === key ? "text-ink" : "text-ink-3",
               )}
             >
@@ -356,12 +356,12 @@ export function ResultsView({
           className={clsx("scroll-quiet min-h-0 lg:block lg:overflow-y-auto lg:pr-1 print-flat print:!block", tab === "findings" ? "block" : "hidden")}
         >
           <div className="print-only mb-4">
-            <p className="text-[11px] uppercase tracking-[0.1em] text-ink-3">Cross-examination memo</p>
+            <p className="text-[13px] text-ink-3">Cross-examination memo</p>
           </div>
           {visible.length > 0 ? (
             <ol className="space-y-3">
-              {visible.map((f, i) => (
-                <li key={f.id} className="animate-rise print:animate-none" style={{ animationDelay: `${Math.min(i, 8) * 30}ms`, animationFillMode: "backwards" }}>
+              {visible.map((f) => (
+                <li key={f.id}>
                   <FindingCard
                     ref={(el) => {
                       if (el) cardRefs.current.set(f.id, el);
@@ -416,7 +416,7 @@ export function ResultsView({
             />
           </div>
 
-          <p className="mt-4 pb-2 text-[11.5px] leading-relaxed text-ink-3">
+          <p className="mt-4 pb-2 text-[13px] leading-relaxed text-ink-3">
             {result.meta.mode === "demo" ? "Demo: recorded model response" : `Model ${result.meta.model}`} ·{" "}
             {result.meta.candidates} candidates · {(result.meta.latencyMs / 1000).toFixed(1)}s
             {result.meta.llmAttempts > 1 ? ` · ${result.meta.llmAttempts} attempts` : ""} · Every quote verified against

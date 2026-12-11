@@ -71,7 +71,7 @@ export function DepositionPanel({ side, heading, draft, parsed, error, onChange,
     <section aria-labelledby={`${id}-h`} className="flex min-w-0 flex-col rounded-md border border-rule bg-surface">
       <header className="flex items-center justify-between gap-3 border-b border-rule px-4 py-3">
         <div className="flex items-baseline gap-2.5">
-          <span className="font-mono text-[11px] text-ink-3">{side}</span>
+          <span className="font-mono text-[13px] text-ink-3">{side}</span>
           <h2 id={`${id}-h`} className="font-serif text-[16px] font-semibold text-ink">
             {heading}
           </h2>
@@ -157,7 +157,7 @@ export function DepositionPanel({ side, heading, draft, parsed, error, onChange,
             aria-invalid={Boolean(shownError) || over}
             aria-describedby={`${id}-s`}
             placeholder={"Paste plain-text testimony, or drop a .txt file here.\n\nQ: Where were you on the evening of November 3rd?\nA: I was at home all evening."}
-            className="min-h-[300px] flex-1 resize-y font-mono text-[12.5px] leading-[1.65] lg:min-h-[380px]"
+            className="min-h-[300px] flex-1 resize-y font-mono text-[14px] leading-[1.65] lg:min-h-[380px]"
           />
           {dragging ? (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-[5px] border-2 border-dashed border-focus bg-accent-soft/90 text-[13.5px] font-medium text-accent animate-fade-in">
@@ -167,7 +167,7 @@ export function DepositionPanel({ side, heading, draft, parsed, error, onChange,
         </div>
       </div>
 
-      <div id={`${id}-s`} aria-live="polite" className="min-h-[42px] border-t border-rule px-4 py-2.5 text-[12.5px]">
+      <div id={`${id}-s`} aria-live="polite" className="min-h-[42px] border-t border-rule px-4 py-2.5 text-[13.5px]">
         {shownError ? (
           <p className="flex items-start gap-1.5 text-danger">
             <AlertTriangle aria-hidden className="mt-[1px] size-3.5 shrink-0" />

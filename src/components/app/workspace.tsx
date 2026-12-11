@@ -157,7 +157,7 @@ export function Workspace() {
         onNew={() => setConfirm("new")}
       />
 
-      <main className="flex min-h-0 flex-1 flex-col">
+      <main id="main" tabIndex={-1} className="flex min-h-0 flex-1 flex-col outline-none">
         {view === "running" ? (
           <ProgressView steps={steps} startedAt={startedAt} mode={mode} onCancel={cancel} />
         ) : view === "results" && saved ? (
@@ -180,7 +180,7 @@ export function Workspace() {
                     ) : null}
                     <Button size="sm" variant="secondary" onClick={analyze}>
                       <RotateCcw aria-hidden className="size-3.5" />
-                      Try again
+                      Run the comparison again
                     </Button>
                   </div>
                 </div>
@@ -215,13 +215,13 @@ export function Workspace() {
         open={confirm === "sample"}
         title="Replace the current transcripts?"
         body="Loading the sample replaces the text, witness names and dates you have entered. This cannot be undone."
-        confirmLabel="Load sample"
+        confirmLabel="Load the sample case"
         onConfirm={loadSample}
         onCancel={() => setConfirm(null)}
       />
       <ConfirmDialog
         open={confirm === "new"}
-        title="Start a new analysis?"
+        title="Start a new comparison?"
         body="This clears both transcripts and the current results. Copy or download the memo first if you need it."
         confirmLabel="Clear and start over"
         onConfirm={startNew}

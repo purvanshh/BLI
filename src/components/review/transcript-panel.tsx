@@ -68,16 +68,15 @@ export function TranscriptPanel({
       <header className="flex items-baseline justify-between gap-3 border-b border-rule px-4 py-3">
         <div className="min-w-0">
           <h2 className="truncate font-serif text-[15px] font-semibold text-ink">{title}</h2>
-          <p className="truncate text-[12px] text-ink-3">{subtitle}</p>
+          <p className="truncate text-[13px] text-ink-3">{subtitle}</p>
         </div>
-        <span className="shrink-0 font-mono text-[11px] text-ink-3">{transcript.pairs.length} Q/A</span>
+        <span className="shrink-0 font-mono text-[13px] text-ink-3">{transcript.pairs.length} Q/A</span>
       </header>
       <div ref={scrollRef} className="scroll-quiet relative min-h-0 flex-1 overflow-y-auto px-4 py-3">
         <ol className="space-y-1">
           {transcript.pairs.map((p) => {
             const linked = byQa.get(p.id) ?? [];
             const isSelected = selectedCitation?.qaId === p.id;
-            const top = linked[0];
             return (
               <li
                 key={p.id}
@@ -87,16 +86,16 @@ export function TranscriptPanel({
                   isSelected ? "bg-surface-sunk" : linked.length ? "hover:bg-surface-sunk/60" : "",
                 )}
               >
-                <div className="grid grid-cols-[34px_1fr] gap-x-1 text-[13.5px] leading-[1.55]">
-                  <span className="pt-[1px] font-mono text-[11px] text-ink-3">Q{p.number}</span>
+                <div className="grid grid-cols-[38px_1fr] gap-x-1 text-[14px] leading-[1.55]">
+                  <span className="pt-[1px] font-mono text-[13px] text-ink-3">Q{p.number}</span>
                   <p className="text-ink-2">{p.question}</p>
-                  <span className="pt-[1px] font-mono text-[11px] text-ink-3">A</span>
-                  <p className="font-serif text-[14.5px] text-ink">
+                  <span className="pt-[1px] font-mono text-[13px] text-ink-3">A</span>
+                  <p className="font-serif text-[15.5px] text-ink">
                     {renderAnswer(p.answer, isSelected ? selectedCitation!.span : null, selectionTick)}
                   </p>
                 </div>
                 {linked.length > 0 ? (
-                  <div className="mt-1.5 flex flex-wrap gap-1.5 pl-[38px]">
+                  <div className="mt-1 flex flex-wrap gap-x-4 pl-[42px]">
                     {linked.map((f) => {
                       const s = TYPE_STYLES[f.type];
                       const active = selected?.id === f.id;
@@ -106,23 +105,18 @@ export function TranscriptPanel({
                           type="button"
                           onClick={() => onPickFinding(f)}
                           className={clsx(
-                            "inline-flex items-center gap-1 rounded-[3px] border px-1.5 py-[1px] text-[11px] font-medium transition-colors",
-                            active ? clsx(s.soft, s.rule, s.text) : "border-rule text-ink-3 hover:border-rule-strong hover:text-ink-2",
+                            "inline-flex min-h-8 items-center gap-1.5 text-[13px] font-medium transition-colors max-sm:min-h-11",
+                            active ? s.text : "text-ink-3 hover:text-ink",
                           )}
-                          aria-label={`Open finding: ${s.short} contradiction involving Q${p.number}`}
+                          aria-pressed={active}
+                          aria-label={`Show the ${s.short.toLowerCase()} finding that cites Q${p.number}`}
                         >
-                          <s.Icon aria-hidden className="size-3" strokeWidth={2.25} />
-                          {s.short}
+                          <s.Icon aria-hidden className={clsx("size-3.5", s.text)} strokeWidth={2.25} />
+                          <span className="link-draw">{s.short} finding</span>
                         </button>
                       );
                     })}
                   </div>
-                ) : null}
-                {top && !isSelected ? (
-                  <span aria-hidden className={clsx("absolute left-0 top-3 h-3 w-[2px] rounded-full", TYPE_STYLES[top.type].bar)} />
-                ) : null}
-                {isSelected ? (
-                  <span aria-hidden className={clsx("absolute inset-y-1 left-0 w-[2px] rounded-full", selected ? TYPE_STYLES[selected.type].bar : "")} />
                 ) : null}
               </li>
             );

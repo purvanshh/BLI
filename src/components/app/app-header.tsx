@@ -18,8 +18,11 @@ export function AppHeader({
   onNew: () => void;
 }) {
   return (
-    <header className="no-print sticky top-0 z-30 border-b border-rule bg-surface/95 backdrop-blur supports-[backdrop-filter]:bg-surface/85">
-      <div className="mx-auto flex h-14 max-w-[1680px] items-center gap-4 px-4 sm:px-6">
+    <header className="no-print sticky top-0 z-30 border-b border-rule bg-surface">
+      <div className="relative mx-auto flex h-14 max-w-[1680px] items-center gap-4 px-4 sm:px-6">
+        <a className="skip-link" href="#main">
+          Skip to content
+        </a>
         <div className="flex items-center gap-2.5">
           <span
             aria-hidden
@@ -33,13 +36,13 @@ export function AppHeader({
         {mode ? (
           <span
             className={clsx(
-              "hidden items-center gap-1.5 rounded-full border px-2.5 py-[3px] text-[11.5px] font-medium sm:inline-flex",
+              "hidden items-center gap-1.5 rounded-full border px-2.5 py-[3px] text-[13px] font-medium sm:inline-flex",
               mode === "demo" ? "border-inferential-rule bg-inferential-soft text-inferential" : "border-rule bg-surface-sunk text-ink-2",
             )}
             title={mode === "demo" ? "No API key configured: the sample runs on a recorded model response." : `Live analysis with ${model}`}
           >
             <span aria-hidden className={clsx("size-1.5 rounded-full", mode === "demo" ? "bg-inferential" : "bg-ok")} />
-            {mode === "demo" ? "Demo mode" : <>Live · <span className="font-mono text-[11px]">{model}</span></>}
+            {mode === "demo" ? "Demo mode" : <>Live · <span className="font-mono text-[13px]">{model}</span></>}
           </span>
         ) : null}
 
@@ -53,7 +56,7 @@ export function AppHeader({
               </Button>
               <Button size="sm" variant="secondary" onClick={onNew}>
                 <Plus aria-hidden className="size-3.5" />
-                <span className="hidden sm:inline">New analysis</span>
+                <span className="hidden sm:inline">Start a new comparison</span>
                 <span className="sm:hidden">New</span>
               </Button>
             </>
