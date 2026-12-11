@@ -1,0 +1,12 @@
+services:
+  app:
+    build: .
+    image: deposition-contradiction-detector
+    ports:
+      - "3000:3000"
+    # The key is read at runtime, never baked into the image.
+    # No .env file? The app starts in demo mode.
+    env_file:
+      - path: .env
+        required: false
+    restart: unless-stopped
