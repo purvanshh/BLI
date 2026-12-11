@@ -1,0 +1,118 @@
+/**
+ * Step 5 (deterministic): decide the final type.
+ *
+ * The model's proposed type is the starting point; these rules override
+ * it wherever the evidence is mechanical. Each override is recorded and
+ * shown in the UI, so a lawyer can see when (and why) we disagreed with
+ * the model. The rules run in a fixed order; the first terminal rule wins.
+ */
+import type { ContradictionType, DismissalReason, Features, Override, Topic } from "@/lib/domain/types";
+import { scopeMismatch, WEIGHTS } from "./score";
+import { describeGap } from "./times";
+
+export const MIN_BRIDGE_CHARS = 12;
+
+export type Classification =
+  | { kind: "finding"; type: "direct" | "inferential"; overrides: Override[] }
+  | { kind: "dismissed"; reason: DismissalReason; detail: string; overrides: Override[] };
+
+export const DISMISSAL_LABELS: Record<DismissalReason, string> = {
+  within_tolerance: "Within time tolerance",
+  compatible: "Compatible statements",
+  different_scope: "Different scope",
+  no_bridge: "No bridging assumption",
+  quote_not_found: "Quote not found in transcript",
+  invalid_pair: "Not a cross-deposition pair",
+};
+
+export function classify(input: {
+  proposed: ContradictionType;
+  topic: Topic;
+  bridge: string;
+  features: Features;
+}): Classification {
+  const { proposed, topic, features: f } = input;
+  const overrides: Override[] = [];
+  let type: ContradictionType = proposed;
+  const hasBridge = input.bridge.trim().length >= MIN_BRIDGE_CHARS;
+  const sameQuestion = f.questionSimilarity >= WEIGHTS.sameQuestionThreshold;
+
+  const set = (to: ContradictionType, rule: string, detail: string) => {
+    if (to !== type) overrides.push({ rule, from: type, to, detail });
+    type = to;
+  };
+
+  // Rule 1 - time pairs are decided by arithmetic, not opinion.
+  if (topic === "time" && f.timeGapMinutes !== null && f.toleranceMinutes !== null) {
+    const gap = f.timeGapMinutes;
+    const tol = f.toleranceMinutes;
+    if (gap <= tol) {
+      set("false_positive", "time-within-tolerance", `${describeGap(gap)} apart is inside the ${tol}-min tolerance`);
+      return {
+        kind: "dismissed",
+        reason: "within_tolerance",
+        detail: `Times are ${describeGap(gap)} apart, inside the ${tol}-minute tolerance${
+          tol > 10 ? " for hedged answers" : ""
+        }. Imprecision, not a changed story.`,
+        overrides,
+      };
+    }
+    if (sameQuestion) {
+      set(
+        "direct",
+        "same-question-time-conflict",
+        `Same question answered ${describeGap(gap)} apart, beyond the ${tol}-min tolerance`,
+      );
+    }
+  }
+
+  if (type === "false_positive") {
+    const scoped = scopeMismatch(f);
+    return {
+      kind: "dismissed",
+      reason: scoped ? "different_scope" : "compatible",
+      detail: scoped
+        ? `The answers address different scopes (${f.scope.a} vs ${f.scope.b}); both can be true.`
+        : input.bridge.trim().length >= MIN_BRIDGE_CHARS
+          ? input.bridge.trim()
+          : "The statements can both be true; no rule found a conflict.",
+      overrides,
+    };
+  }
+
+  // Rule 2 - a direct pair across different place scopes needs a bridge.
+  if (type === "direct" && scopeMismatch(f)) {
+    set(
+      "inferential",
+      "scope-shift",
+      `Scope differs (${f.scope.a} vs ${f.scope.b}); conflict depends on an inference`,
+    );
+  }
+
+  // Rule 3 - an absolute answer set against a hedged answer to a
+  // different question is not self-evidently a contradiction.
+  if (type === "direct" && !sameQuestion) {
+    const hedgedB = f.hedges.b.length > 0 && f.absolutes.b.length === 0 && f.absolutes.a.length > 0;
+    const hedgedA = f.hedges.a.length > 0 && f.absolutes.a.length === 0 && f.absolutes.b.length > 0;
+    if (hedgedA || hedgedB) {
+      set(
+        "inferential",
+        "hedged-different-question",
+        "Absolute claim versus a hedged answer to a different question",
+      );
+    }
+  }
+
+  // Rule 4 - an inferential finding must state its bridge.
+  if (type === "inferential" && !hasBridge) {
+    set("false_positive", "missing-bridge", "Inferential conflict with no stated bridging assumption");
+    return {
+      kind: "dismissed",
+      reason: "no_bridge",
+      detail: "Flagged as an inferred conflict, but no assumption links the two statements.",
+      overrides,
+    };
+  }
+
+  return { kind: "finding", type: type as "direct" | "inferential", overrides };
+}
