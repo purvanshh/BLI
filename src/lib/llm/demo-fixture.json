@@ -1,0 +1,86 @@
+{
+  "_note": "Step-2 (candidate detection) response for the bundled sample transcripts, used when no OPENAI_API_KEY is set. Steps 3-7 always run live on it. It deliberately keeps three typical model mistakes (bedtime proposed as inferential, warehouse proposed as direct, pizza/groceries proposed as a conflict) plus one paraphrased quote, so demo mode exercises every deterministic override. Regenerate from the live model with `npm run record-demo`.",
+  "model": "demo-fixture",
+  "candidates": [
+    {
+      "qa_id_1": "A-Q1",
+      "qa_id_2": "B-Q1",
+      "quote_1": "I was at home all evening.",
+      "quote_2": "I think I went out briefly to get some groceries",
+      "proposed_type": "direct",
+      "topic": "location",
+      "bridge": "Whether the witness stayed home for the entire evening of November 3rd.",
+      "explanation": "In March he was home all evening; in September he admits leaving the house that evening to buy groceries."
+    },
+    {
+      "qa_id_1": "A-Q6",
+      "qa_id_2": "B-Q6",
+      "quote_1": "I'd never heard of him before this whole thing started.",
+      "quote_2": "I knew of him. We had mutual friends.",
+      "proposed_type": "direct",
+      "topic": "people",
+      "bridge": "Whether the witness knew of Daniel Cho before November 3rd.",
+      "explanation": "He first denied ever hearing of Daniel Cho, then said he knew of him through mutual friends."
+    },
+    {
+      "qa_id_1": "A-Q3",
+      "qa_id_2": "B-Q4",
+      "quote_1": "Around 10, maybe 10:30.",
+      "quote_2": "It was late. Midnight maybe.",
+      "proposed_type": "inferential",
+      "topic": "time",
+      "bridge": "A person who went to sleep by 10:30 was not still awake at midnight.",
+      "explanation": "Asked the identical question, he gave a bedtime of 10 to 10:30 in March and around midnight in September."
+    },
+    {
+      "qa_id_1": "A-Q4",
+      "qa_id_2": "B-Q5",
+      "quote_1": "No, never. I don't even know where that is.",
+      "quote_2": "I've driven through that part of town.",
+      "proposed_type": "direct",
+      "topic": "location",
+      "bridge": "Someone who has driven through the part of town around Hargrove Street knows roughly where the warehouse is.",
+      "explanation": "He claimed not to know where the Hargrove Street warehouse is, then admitted driving through that part of town."
+    },
+    {
+      "qa_id_1": "A-Q2",
+      "qa_id_2": "B-Q3",
+      "quote_1": "No, I was alone.",
+      "quote_2": "My neighbor, Tom, might have seen me. We waved or something in the parking lot.",
+      "proposed_type": "inferential",
+      "topic": "people",
+      "bridge": "If he was outside in the parking lot exchanging waves with a neighbor, he was not alone at home all evening.",
+      "explanation": "He said he was alone that night, but later placed himself in the parking lot exchanging waves with his neighbor Tom."
+    },
+    {
+      "qa_id_1": "A-Q1",
+      "qa_id_2": "B-Q1",
+      "quote_1": "I ordered pizza around 7pm",
+      "quote_2": "maybe around 7:30",
+      "proposed_type": "inferential",
+      "topic": "time",
+      "bridge": "He could not be waiting at home for a pizza delivery and out buying groceries at the same time.",
+      "explanation": "March puts him ordering pizza at about 7pm; September puts him out for groceries at about 7:30."
+    },
+    {
+      "qa_id_1": "A-Q6",
+      "qa_id_2": "B-Q6",
+      "quote_1": "No.",
+      "quote_2": "I don't think I'd met him face to face.",
+      "proposed_type": "false_positive",
+      "topic": "people",
+      "bridge": "Both answers say he had not met Daniel Cho in person; the conflict about knowing of him is a separate finding.",
+      "explanation": "Both sessions agree he had not met Cho in person."
+    },
+    {
+      "qa_id_1": "A-Q1",
+      "qa_id_2": "B-Q1",
+      "quote_1": "I never left the house that night.",
+      "quote_2": "I went out briefly",
+      "proposed_type": "direct",
+      "topic": "location",
+      "bridge": "Whether he left the house on the evening of November 3rd.",
+      "explanation": "He said he never left the house, then said he went out."
+    }
+  ]
+}
