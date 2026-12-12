@@ -132,6 +132,7 @@ export async function runAnalysis(req: AnalyzeRequest, detector: Detector, emit:
       llmAttempts: attempts,
       candidates: proposed.length,
       setAside: evaluated.setAside,
+      accounting: evaluated.accounting,
       analyzedAt: new Date().toISOString(),
     },
   };

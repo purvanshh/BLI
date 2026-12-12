@@ -84,6 +84,28 @@ export const FindingCard = forwardRef<HTMLElement, FindingCardProps>(function Fi
         <QuoteBlock citation={f.b} date={dates.b} />
       </div>
 
+      {f.support.length > 0 ? (
+        <div className="mt-4 border-t border-rule pt-3">
+          <p className="text-[13px] font-medium text-ink-2">
+            Also supported by {f.support.length === 1 ? "another answer pair" : `${f.support.length} more answer pairs`}
+          </p>
+          <ul className="mt-1.5 space-y-1.5">
+            {f.support.map((s) => (
+              <li key={`${s.a.qaId}-${s.b.qaId}`} className="grid gap-x-6 gap-y-0.5 text-[14px] sm:grid-cols-2">
+                <span className="min-w-0">
+                  <span className="font-mono text-[13px] text-ink-3">{citationLabel(s.a.side, dates.a, s.a.number)}</span>{" "}
+                  <span className="font-serif text-ink-2">“{s.a.quote}”</span>
+                </span>
+                <span className="min-w-0">
+                  <span className="font-mono text-[13px] text-ink-3">{citationLabel(s.b.side, dates.b, s.b.number)}</span>{" "}
+                  <span className="font-serif text-ink-2">“{s.b.quote}”</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
       {f.bridge ? (
         <p className="mt-4 text-[14px] leading-relaxed text-ink-2">
           <span className={clsx("font-semibold", style.text)}>Bridging assumption: </span>

@@ -328,3 +328,16 @@ describe("parallel passes", () => {
     expect(out.candidates).toHaveLength(2);
   });
 });
+
+describe("time pairs across different questions", () => {
+  it("lists the same event in different words, sets aside different events", () => {
+    const ta = parseTranscript("Q: How long were you there?\nA: About two hours. We left around 11.\n\nQ: When did you get home?\nA: Around 9:30.", "A");
+    const tb = parseTranscript("Q: When did you leave the diner?\nA: We left a little before 11, maybe 10:50.\n\nQ: Walk me through the evening.\nA: I left the office a bit after 9.", "B");
+    const out = evaluateCandidates({ a: ta, b: tb, keyEntities: "" }, [
+      cand({ qa_id_1: "A-Q1", qa_id_2: "B-Q1", quote_1: "We left around 11.", quote_2: "We left a little before 11, maybe 10:50.", proposed_type: "false_positive", topic: "time", bridge: "Ten minutes apart." }),
+      cand({ qa_id_1: "A-Q2", qa_id_2: "B-Q2", quote_1: "Around 9:30.", quote_2: "a bit after 9", proposed_type: "false_positive", topic: "time", bridge: "Different events." }),
+    ]);
+    expect(out.dismissed.map((d) => `${d.a.qaId}/${d.b.qaId}:${d.reason}`)).toEqual(["A-Q1/B-Q1:within_tolerance"]);
+    expect(out.setAside).toBe(1);
+  });
+});

@@ -7,7 +7,7 @@
  * the model. The rules run in a fixed order; the first terminal rule wins.
  */
 import type { ContradictionType, DismissalReason, Features, Override, Topic } from "@/lib/domain/types";
-import { denialAgainstAdmission, SCOPE_BRIDGE, scopeMismatch, WEIGHTS } from "./score";
+import { denialAgainstAdmission, SCOPE_BRIDGE, scopeMismatch, WEIGHTS, type PairTexts } from "./score";
 import { describeGap } from "./times";
 
 export const MIN_BRIDGE_CHARS = 12;
@@ -19,6 +19,8 @@ export type Classification =
       overrides: Override[];
       /** A bridge written by a rule, used when the model gave none for this type. */
       ruleBridge: string | null;
+      /** An explanation written by a rule, replacing the model's when a rule overruled it. */
+      ruleExplanation: string | null;
     }
   | { kind: "dismissed"; reason: DismissalReason; detail: string; overrides: Override[] };
 
@@ -35,6 +37,8 @@ export function classify(input: {
   topic: Topic;
   bridge: string;
   features: Features;
+  /** The quotes and questions; without them no denial can be promoted. */
+  texts?: PairTexts;
 }): Classification {
   const { proposed, topic, features: f } = input;
   const overrides: Override[] = [];
@@ -77,10 +81,12 @@ export function classify(input: {
   // against an affirmative admission needs one, so it is an inferred
   // conflict with that assumption written out.
   let ruleBridge: string | null = null;
+  let ruleExplanation: string | null = null;
   if (type === "false_positive") {
-    const d = denialAgainstAdmission(f);
+    const d = denialAgainstAdmission(f, input.texts);
     if (d.hit) {
       ruleBridge = d.bridge;
+      ruleExplanation = d.explanation;
       set("inferential", "denial-vs-admission", d.reason);
     }
   }
@@ -132,5 +138,5 @@ export function classify(input: {
     };
   }
 
-  return { kind: "finding", type: type as "direct" | "inferential", overrides, ruleBridge };
+  return { kind: "finding", type: type as "direct" | "inferential", overrides, ruleBridge, ruleExplanation };
 }

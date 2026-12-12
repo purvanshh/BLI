@@ -3,7 +3,7 @@
  * into an email or a brief; every quote carries its citation.
  */
 import { citationLabel, depositionLabel } from "@/lib/domain/labels";
-import type { AnalysisResult, Finding } from "@/lib/domain/types";
+import type { Accounting, AnalysisResult, Finding } from "@/lib/domain/types";
 
 export interface MemoContext {
   witness: string;
@@ -66,6 +66,12 @@ export function buildMemo(result: AnalysisResult, ctx: MemoContext, findings: Fi
     lines.push(">");
     lines.push(`> **${citeB}:** "${quoteLine(f.b.quote)}"`);
     lines.push("");
+    for (const s of f.support) {
+      lines.push(
+        `> Also: **${citationLabel("A", ctx.a.date, s.a.number)}:** "${quoteLine(s.a.quote)}" / **${citationLabel("B", ctx.b.date, s.b.number)}:** "${quoteLine(s.b.quote)}"`,
+      );
+    }
+    if (f.support.length) lines.push("");
     if (f.explanation) lines.push(f.explanation);
     if (f.bridge) {
       lines.push("");
@@ -91,9 +97,7 @@ export function buildMemo(result: AnalysisResult, ctx: MemoContext, findings: Fi
           : "uncited";
       lines.push(`- **${d.reasonLabel}** (${cites}): "${quoteLine(d.a.quote)}" vs "${quoteLine(d.b.quote)}". ${d.detail}`);
     }
-    if (result.meta.setAside > 0) {
-      lines.push(`- ${result.meta.setAside} more pair${result.meta.setAside === 1 ? " was" : "s were"} set aside as unrelated or as the same answer repeated.`);
-    }
+    if (result.meta.accounting) lines.push(`- ${accountingLine(result.meta.accounting)}`);
     lines.push("");
   }
 
@@ -103,3 +107,19 @@ export function buildMemo(result: AnalysisResult, ctx: MemoContext, findings: Fi
   );
   return lines.join("\n");
 }
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** Where every candidate went, in one sentence. */
+export function accountingLine(a: Accounting): string {
+  const parts = [
+    plural(a.findings, "finding", "findings"),
+    a.supporting ? `${a.supporting} folded into a finding as supporting evidence` : null,
+    plural(a.dismissed, "dismissed", "dismissed"),
+    a.setAside ? `${a.setAside} compatible across different questions or repeated, not listed` : null,
+    a.duplicates ? `${plural(a.duplicates, "duplicate", "duplicates")} merged` : null,
+    a.overCap ? `${a.overCap} over the cap, ignored` : null,
+  ].filter(Boolean);
+  return `${plural(a.candidates, "candidate", "candidates")}: ${parts.join(", ")}.`;
+}
+

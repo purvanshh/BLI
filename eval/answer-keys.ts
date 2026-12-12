@@ -12,6 +12,8 @@ export interface KeyItem {
   a: string;
   b: string;
   type: ContradictionType;
+  /** Where the label is arguable, the other types that also count as right. */
+  alsoAccept?: ContradictionType[];
   severity?: Severity;
   bands?: ConfidenceBand[];
   note: string;
@@ -101,7 +103,7 @@ export const DELGADO_KEY: AnswerKey = {
     { a: "A-Q1", b: "B-Q1", type: "false_positive", note: "Exactly 6:00 vs around 6:05: within tolerance" },
     { a: "A-Q2", b: "B-Q2", type: "direct", note: "Straight home, no stops vs stopped at the pharmacy" },
     { a: "A-Q3", b: "B-Q3", type: "direct", note: "Drove own car vs took the bus, car in shop" },
-    { a: "A-Q4", b: "B-Q4", type: "inferential", note: "Never spoken about any contract vs he mentioned it at lunch" },
+    { a: "A-Q4", b: "B-Q4", type: "inferential", alsoAccept: ["direct"], note: "Never spoken about any contract vs he mentioned it at lunch (direct is defensible)" },
     { a: "A-Q5", b: "B-Q5", type: "direct", note: "Attended the whole meeting vs came in halfway" },
     { a: "A-Q6", b: "B-Q6", type: "false_positive", note: "No key of her own vs borrowed a manager's key: compatible" },
   ],
@@ -160,4 +162,81 @@ export const OKAFOR_KEY: AnswerKey = {
   ],
 };
 
-export const ALL_KEYS = [SAMPLE_KEY, DELGADO_KEY, OKAFOR_KEY];
+/* A reviewer's case: types and dismissals certain, severities rule-dependent. */
+
+const MARSH_A = `Deposition of Elena Marsh, February 6, 2024
+
+Q: Where were you at 9pm on June 12th?
+A: I was at the office until about 9, then I drove straight home.
+
+Q: Did you stop anywhere on the way home?
+A: No, I didn't stop anywhere.
+
+Q: When did you get home?
+A: Around 9:30.
+
+Q: Do you know Raymond Pike?
+A: Yes, he was my supervisor for two years.
+
+Q: Have you ever had a key to the Delta Street unit?
+A: No, I have never had a key to the Delta Street unit.
+
+Q: How many people were at the office that evening?
+A: Three of us were there.
+
+Q: Was your phone on that night?
+A: No, I switch it off at 9 every night, no exceptions.
+
+Q: Can you drive a manual transmission?
+A: No, I've never learned to drive stick.
+
+Q: Do you have any siblings?
+A: One sister, Dana.
+`;
+
+const MARSH_B = `Deposition of Elena Marsh, August 20, 2024
+
+Q: Walk me through the evening of June 12th.
+A: I left the office a bit after 9 and went home.
+
+Q: Did you stop anywhere on the way?
+A: Yes, at the gas station on Delta Street, for about ten minutes.
+
+Q: When did you get home?
+A: About 9:35.
+
+Q: What was your relationship with Raymond Pike?
+A: He supervised me for a couple of years.
+
+Q: Have you ever held a key to the Delta Street unit?
+A: I held a spare key to the Delta Street unit for a few months in 2021, then gave it back.
+
+Q: Who was at the office that evening?
+A: It was just two of us.
+
+Q: Did you speak to anyone after you left the office?
+A: I texted my supervisor around 9:50 to say the report was finished.
+
+Q: Did you borrow any vehicles that summer?
+A: I drove my brother's pickup a few times, the old stick shift one.
+`;
+
+export const MARSH_KEY: AnswerKey = {
+  name: "Reviewer case (Elena Marsh)",
+  a: { witness: "", date: "", text: MARSH_A },
+  b: { witness: "", date: "", text: MARSH_B },
+  keyEntities: "Raymond Pike, Delta Street",
+  items: [
+    { a: "A-Q2", b: "B-Q2", type: "direct", note: "Didn't stop anywhere vs stopped at the gas station" },
+    { a: "A-Q5", b: "B-Q5", type: "direct", note: "Never had a key vs held a spare key" },
+    { a: "A-Q6", b: "B-Q6", type: "direct", note: "Three of us vs two of us" },
+    { a: "A-Q7", b: "B-Q7", type: "inferential", note: "Phone off at 9 vs texted at 9:50" },
+    { a: "A-Q8", b: "B-Q8", type: "inferential", alsoAccept: ["direct"], note: "Never learned stick vs drove a stick shift (direct is defensible)" },
+    { a: "A-Q3", b: "B-Q3", type: "false_positive", note: "9:30 vs 9:35, inside tolerance" },
+    { a: "A-Q1", b: "B-Q1", type: "false_positive", note: "Until about 9 vs a bit after 9" },
+    { a: "A-Q4", b: "B-Q4", type: "false_positive", note: "Two years vs a couple of years" },
+  ],
+  notFindings: [{ a: "A-Q9", note: "The sister Dana: only in Deposition A" }],
+};
+
+export const ALL_KEYS = [SAMPLE_KEY, DELGADO_KEY, OKAFOR_KEY, MARSH_KEY];

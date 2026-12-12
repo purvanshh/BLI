@@ -52,7 +52,7 @@ export function detectScope(text: string): string | null {
 }
 
 /** Verbs and fillers every testimony uses; sharing them says nothing about topic. */
-const GENERIC = new Set(
+export const GENERIC = new Set(
   `know knew known don't didn't doesn't isn't wasn't can't couldn't won't think thought remember recall mean
   said say says really just like sure maybe around about time went go going came come back got get getting
   told tell asked ask yes yeah okay well even still also much many thing things something anything`.split(/\s+/),
@@ -169,4 +169,41 @@ export function extractFeatures(
     scope: { a: scopeA, b: scopeB },
     keyEntities: keyEntities.filter((e) => mentionsEntity(context, e)),
   };
+}
+
+
+/* ------------------------------------------------------------------ */
+/* What a denial is about, and whether an admission touches it        */
+/* ------------------------------------------------------------------ */
+
+const PERSON_NOUNS = new Set(
+  `neighbor neighbour friend friends brother sister mother father mom dad wife husband partner son daughter
+  colleague coworker boss supervisor manager defendant officer someone somebody people person man woman guy
+  he she they him her them visitor guest driver courier client customer`.split(/\s+/),
+);
+
+const PLACE_NOUNS = new Set(
+  `station store shop street road bar restaurant cafe diner house home office building warehouse park lot
+  garage market mall hotel motel hospital bank church school club gym apartment unit room area town city
+  place pharmacy`.split(/\s+/),
+);
+
+/** The admission names or describes a person ("my neighbor", "Tom", "the defendant"). */
+export function mentionsPerson(text: string): boolean {
+  if (words(text).some((w) => PERSON_NOUNS.has(w))) return true;
+  return namesIn(text).length > 0;
+}
+
+/** The admission names a place ("the gas station on Delta Street", "that part of town"). */
+export function mentionsPlace(text: string): boolean {
+  return words(text).some((w) => PLACE_NOUNS.has(w)) || detectScope(text) !== null;
+}
+
+/**
+ * Topical words of a quote: content words minus negations, absolutes and
+ * words every testimony uses. "No, I didn't stop anywhere." -> ["stop"].
+ */
+export function topicWords(text: string): string[] {
+  const drop = new Set<string>([...NEGATIONS, ...ABSOLUTES.flatMap((a) => a.split(" "))]);
+  return contentWords(text).filter((w) => !GENERIC.has(w) && !drop.has(w) && !/^\d/.test(w));
 }

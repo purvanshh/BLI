@@ -55,6 +55,12 @@ describe("readCaption", () => {
       date: "March 14, 2023",
     });
   });
+  it("cuts the name at the date in comma and dash captions", () => {
+    expect(readCaption("Deposition of Elena Marsh, February 6, 2024")).toEqual({ witness: "Elena Marsh", date: "February 6, 2024" });
+    expect(readCaption("Deposition of Ana Ruiz - 2024-08-20")).toEqual({ witness: "Ana Ruiz", date: "2024-08-20" });
+    expect(readCaption("Deposition of Ana Ruiz taken on 03/14/2023")).toEqual({ witness: "Ana Ruiz", date: "03/14/2023" });
+    expect(readCaption("Deposition of Ana Ruiz")).toEqual({ witness: "Ana Ruiz", date: null });
+  });
   it("returns nulls when there is no caption", () => {
     expect(readCaption("")).toEqual({ witness: null, date: null });
   });

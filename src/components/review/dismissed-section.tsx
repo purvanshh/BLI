@@ -3,7 +3,8 @@
 import { clsx } from "clsx";
 import { ChevronRight } from "lucide-react";
 import { citationLabel } from "@/lib/domain/labels";
-import type { Dismissed } from "@/lib/domain/types";
+import type { Accounting, Dismissed } from "@/lib/domain/types";
+import { accountingLine } from "@/lib/memo";
 import { DismissedLabel } from "./labels";
 import type { DepositionDates } from "./finding-card";
 
@@ -43,16 +44,19 @@ export function DismissedSection({
   open,
   onToggle,
   setAside = 0,
+  accounting,
 }: {
   dismissed: Dismissed[];
+  accounting?: Accounting;
   /** Unrelated or repeated pairs the rules did not list. */
   setAside?: number;
   dates: DepositionDates;
   open: boolean;
   onToggle: (open: boolean) => void;
 }) {
-  const asideLine =
-    setAside > 0
+  const asideLine = accounting
+    ? accountingLine(accounting)
+    : setAside > 0
       ? `${setAside} more pair${setAside === 1 ? " was" : "s were"} set aside as unrelated or as the same answer repeated.`
       : null;
   if (dismissed.length === 0) {

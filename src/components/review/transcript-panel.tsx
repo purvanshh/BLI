@@ -47,8 +47,8 @@ export function TranscriptPanel({
   // Which findings touch each Q/A, for the margin markers.
   const byQa = new Map<string, Finding[]>();
   for (const f of findings) {
-    const id = side === "A" ? f.a.qaId : f.b.qaId;
-    byQa.set(id, [...(byQa.get(id) ?? []), f]);
+    const ids = new Set([side === "A" ? f.a.qaId : f.b.qaId, ...f.support.map((x) => (side === "A" ? x.a.qaId : x.b.qaId))]);
+    for (const id of ids) byQa.set(id, [...(byQa.get(id) ?? []), f]);
   }
 
   useEffect(() => {

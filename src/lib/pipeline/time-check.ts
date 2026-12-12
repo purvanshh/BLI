@@ -11,11 +11,13 @@ import { questionSimilarity } from "./features";
 import { WEIGHTS } from "./score";
 import { extractTimes } from "./times";
 
+/** Sentences, then clauses: the quote is the clause that carries the time. */
 function sentences(answer: string): string[] {
   return answer
     .split(/(?<=[.!?])\s+/)
-    .map((s) => s.trim())
-    .filter(Boolean);
+    .flatMap((s) => s.split(/,\s+|\s+(?:and|but|then)\s+/))
+    .map((s) => s.trim().replace(/[.!?]+$/, ""))
+    .filter((s) => s.length > 0);
 }
 
 function hasTimesBothSides(c: ProposedCandidate): boolean {

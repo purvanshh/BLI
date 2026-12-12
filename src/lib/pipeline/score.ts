@@ -20,6 +20,7 @@ import type {
 } from "@/lib/domain/types";
 import { MATCH_THRESHOLD } from "./verify";
 import { describeGap } from "./times";
+import { mentionsPerson, mentionsPlace, topicWords } from "./features";
 
 export const WEIGHTS = {
   base: { direct: 60, inferential: 45 },
@@ -85,39 +86,80 @@ function isAffirmative(f: Features, side: "a" | "b"): boolean {
   return !f.negated[side] && f.absolutes[side].length === 0;
 }
 
+export interface PairTexts {
+  quoteA: string;
+  quoteB: string;
+  questionA: string;
+  questionB: string;
+}
+
+const PERSON_DENIALS = new Set(["alone", "no one", "nobody", "anyone", "anybody"]);
+const PLACE_DENIALS = new Set(["anywhere", "nowhere"]);
+
+const short = (q: string) => {
+  const t = q.trim().replace(/\s+/g, " ");
+  return t.length > 70 ? `${t.slice(0, 67)}…` : t;
+};
+
 /**
- * A denial on one side met by an affirmative admission on the other.
- * Counts when the denial is absolute ("alone", "never", "nothing"), or
- * when it is a plain denial and the place scope shifts (the warehouse vs
- * that part of town). Both need one assumption to conflict, so the pair
- * is an inferred conflict, never a compatible one. A plain denial against
- * an admission at the same scope ("no key of my own" vs "borrowed a key")
- * is left to the model's judgement.
+ * A denial on one side met by an affirmative admission on the other that
+ * touches what was denied. Three shapes, each needing one assumption to
+ * conflict, so the pair is an inferred conflict, never a compatible one:
+ *
+ * - "alone / no one / anyone" denied, and the admission names a person;
+ * - "anywhere / nowhere" denied, and the admission names a place, or a
+ *   denied action ("stop") reappears in the admission or its question;
+ * - "never / nothing / none" denied, and the denied thing ("key",
+ *   "stick") reappears in the admission;
+ * - a plain denial at one place scope met by an admission at another
+ *   (the warehouse vs that part of town).
+ *
+ * An absolute word alone never promotes a pair: "I didn't stop anywhere"
+ * against "About 9:35" touches nothing that was denied, so it stays
+ * dismissed. A plain denial against a same-scope admission ("no key of my
+ * own" vs "borrowed a key") is left to the model.
  */
-export function denialAgainstAdmission(f: Features): { hit: boolean; reason: string; bridge: string } {
-  const miss = { hit: false, reason: "", bridge: "" };
-  if (!isRelated(f)) return miss;
+export function denialAgainstAdmission(
+  f: Features,
+  t?: PairTexts,
+): { hit: boolean; reason: string; bridge: string; explanation: string } {
+  const miss = { hit: false, reason: "", bridge: "", explanation: "" };
+  if (!t || !isRelated(f)) return miss;
+  const quote = { a: t.quoteA, b: t.quoteB };
+  const question = { a: t.questionA, b: t.questionB };
   for (const [deny, admit] of [
     ["a", "b"],
     ["b", "a"],
   ] as const) {
     if (!isAffirmative(f, admit)) continue;
-    // Only exclusionary absolutes deny something; "all evening" or "the
-    // whole meeting" assert, and are left to the model.
-    const term = f.absolutes[deny].find((t) => EXCLUSIVE.has(t));
     const earlier = deny === "a";
+    const said = `${earlier ? "Earlier" : "Later"} the witness said “${short(quote[deny])}”; ${earlier ? "later" : "earlier"}, “${short(quote[admit])}”.`;
+    const admitted = `${quote[admit]} ${question[admit]}`;
+    const denied = topicWords(quote[deny]);
+    const sharesDenied = denied.some((w) => topicWords(admitted).includes(w));
+
+    const term = f.absolutes[deny].find((x) => EXCLUSIVE.has(x));
     if (term) {
-      return {
-        hit: true,
-        reason: `"${term}" in the ${earlier ? "earlier" : "later"} answer is contradicted by the ${earlier ? "later" : "earlier"} admission`,
-        bridge: `If what the ${earlier ? "later" : "earlier"} answer describes happened, the ${earlier ? "earlier" : "later"} "${term}" cannot be literally true.`,
-      };
+      const linked = PERSON_DENIALS.has(term)
+        ? mentionsPerson(quote[admit])
+        : PLACE_DENIALS.has(term)
+          ? mentionsPlace(quote[admit]) || sharesDenied
+          : sharesDenied;
+      if (linked) {
+        return {
+          hit: true,
+          reason: `“${term}” in the ${earlier ? "earlier" : "later"} answer is contradicted by what the ${earlier ? "later" : "earlier"} answer admits`,
+          bridge: `If “${short(quote[admit])}” is true, then “${short(quote[deny])}” cannot be.`,
+          explanation: `${said} The second describes what the first ruled out.`,
+        };
+      }
     }
     if (f.negated[deny] && scopeMismatch(f)) {
       return {
         hit: true,
         reason: `A denial about the ${f.scope[deny]} is met by an admission about the ${f.scope[admit]}`,
         bridge: SCOPE_BRIDGE,
+        explanation: `${said} Being in the surrounding area sits uneasily with not knowing where the place is.`,
       };
     }
   }

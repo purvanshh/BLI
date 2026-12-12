@@ -88,13 +88,21 @@ export function parseTranscript(raw: string, side: Side): ParsedTranscript {
  */
 export function readCaption(header: string): { witness: string | null; date: string | null } {
   header = foldPunctuation(header);
+  const DATE =
+    /\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.?\s+\d{1,2},?\s+\d{4}\b|\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}\/\d{1,2}\/\d{2,4}\b/i;
+  const dateMatch = header.match(DATE);
   const firstLine = header.split("\n").find((l) => l.trim()) ?? "";
-  const nameMatch = firstLine.match(/deposition of\s+(.+?)(?:\s+[-,]\s+|\s*$)/i);
-  const dateMatch = header.match(
-    /\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.?\s+\d{1,2},?\s+\d{4}\b|\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}\/\d{1,2}\/\d{2,4}\b/i,
-  );
-  return {
-    witness: nameMatch ? nameMatch[1].trim() : null,
-    date: dateMatch ? dateMatch[0].trim() : null,
-  };
+  const after = firstLine.match(/deposition of\s+(.+)$/i)?.[1] ?? null;
+  let witness: string | null = null;
+  if (after) {
+    // The name ends where the date, or a separator before it, begins:
+    // "Elena Marsh, February 6, 2024", "Marcus Webb - March 14, 2023".
+    const cut = after.search(DATE);
+    witness = (cut >= 0 ? after.slice(0, cut) : after)
+      .replace(/(?:\s+(?:taken|dated|on))+\s*$/i, "")
+      .replace(/[\s,;:-]+$/, "")
+      .trim();
+    if (!witness) witness = null;
+  }
+  return { witness, date: dateMatch ? dateMatch[0].trim() : null };
 }

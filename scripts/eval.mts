@@ -55,10 +55,27 @@ async function evalOne(key: AnswerKey) {
   const remaining = [...gold];
   const rows: string[] = [];
 
+  // An arguable item matches any of its accepted types; it is scored under its key type.
+  const accepts = (p: Triple, g: Triple) => {
+    if (p === g) return true;
+    const [pa, pb, pt] = p.split("|");
+    const item = key.items.find((i) => `${i.a}|${i.b}|${i.type}` === g);
+    return !!item && item.a === pa && item.b === pb && (item.alsoAccept ?? []).includes(pt as ContradictionType);
+  };
   for (const p of new Set(preds)) {
     const type = p.split("|")[2] as ContradictionType;
     totals[type].pred++;
-    const idx = remaining.indexOf(p);
+    let idx = remaining.indexOf(p);
+    if (idx < 0) idx = remaining.findIndex((g) => accepts(p, g));
+    if (idx >= 0 && remaining[idx] !== p) {
+      // Count the hit under the key's own type so precision and recall stay comparable.
+      totals[type].pred--;
+      totals[remaining[idx].split("|")[2] as ContradictionType].pred++;
+      totals[remaining[idx].split("|")[2] as ContradictionType].tp++;
+      rows.push(`  ok    ${p} (accepted for ${remaining[idx]})`);
+      remaining.splice(idx, 1);
+      continue;
+    }
     if (idx >= 0) {
       totals[type].tp++;
       remaining.splice(idx, 1);

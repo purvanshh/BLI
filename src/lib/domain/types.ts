@@ -115,8 +115,22 @@ export interface Features {
   keyEntities: string[];
 }
 
+/** Another pair of answers backing the same contradiction. */
+export interface SupportingPair {
+  a: Citation;
+  b: Citation;
+  type: "direct" | "inferential";
+  confidence: number;
+}
+
 export interface Finding {
   id: string;
+  /**
+   * Other answer pairs that share a quote with this finding: the same
+   * contradiction seen from another answer ("drove straight home" and
+   * "didn't stop anywhere" against "stopped at the gas station").
+   */
+  support: SupportingPair[];
   /** Who proposed the pair: the model, or the deterministic time check. */
   origin: "model" | "time-check";
   type: Exclude<ContradictionType, "false_positive">;
@@ -173,6 +187,20 @@ export interface CaseInfo {
   notes: string[];
 }
 
+export interface Accounting {
+  candidates: number;
+  findings: number;
+  /** Pairs folded into a finding as supporting evidence. */
+  supporting: number;
+  /** The same pair proposed twice. */
+  duplicates: number;
+  dismissed: number;
+  /** Compatible pairs that answer different questions, or repeat an answer. */
+  setAside: number;
+  /** Proposals beyond the per-analysis cap. */
+  overCap: number;
+}
+
 export interface AnalysisMeta {
   mode: "live" | "demo";
   model: string;
@@ -181,6 +209,8 @@ export interface AnalysisMeta {
   candidates: number;
   /** Compatible pairs set aside as unrelated or repeated answers. */
   setAside: number;
+  /** Where every candidate went, so none disappears without a trace. */
+  accounting: Accounting;
   analyzedAt: string;
 }
 

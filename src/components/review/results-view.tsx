@@ -429,6 +429,7 @@ export function ResultsView({
               open={dismissedOpen || result.findings.length === 0}
               onToggle={setDismissedOpen}
               setAside={result.meta.setAside ?? 0}
+              accounting={result.meta.accounting}
             />
           </div>
 
