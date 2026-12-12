@@ -93,6 +93,7 @@ export const FindingCard = forwardRef<HTMLElement, FindingCardProps>(function Fi
 
       <footer className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-ink-3">
         <span>{f.severityReason}</span>
+        {f.origin === "time-check" ? <span>Found by the time check, not the model</span> : null}
         {override ? (
           <span className="inline-flex items-center gap-1" title={override.detail}>
             <Scale aria-hidden className="size-3.5" />

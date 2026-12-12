@@ -55,23 +55,24 @@ export function InputView({
   const demoBlocked = mode === "demo" && bothParsed && !isSample;
   const valid = bothParsed && !tooLong && !demoBlocked;
 
+  const captionA = useMemo(() => readCaption(parsedA.header), [parsedA.header]);
+  const captionB = useMemo(() => readCaption(parsedB.header), [parsedB.header]);
+
+  /**
+   * Any new transcript text (typed, pasted or uploaded) fills empty
+   * Witness and Date fields from its caption. A field that already
+   * disagrees is left alone and flagged in the panel; the server uses the
+   * caption either way.
+   */
   const patch = (side: Side, p: Partial<DepositionDraft>) => {
     const key = side === "A" ? "a" : "b";
-    onChange({ ...draft, [key]: { ...draft[key], ...p } });
-  };
-
-  const loadText = (side: Side, text: string) => {
-    const key = side === "A" ? "a" : "b";
-    const cap = readCaption(parseTranscript(text, side).header);
-    const current = draft[key];
-    onChange({
-      ...draft,
-      [key]: {
-        text,
-        witness: current.witness || cap.witness || "",
-        date: current.date || cap.date || "",
-      },
-    });
+    const next = { ...draft[key], ...p };
+    if (p.text !== undefined) {
+      const cap = readCaption(parseTranscript(p.text, side).header);
+      if (!next.witness.trim() && cap.witness) next.witness = cap.witness;
+      if (!next.date.trim() && cap.date) next.date = cap.date;
+    }
+    onChange({ ...draft, [key]: next });
   };
 
   const submit = () => {
@@ -132,8 +133,9 @@ export function InputView({
             draft={draft.a}
             parsed={parsedA}
             error={errA}
+            caption={captionA}
             onChange={(p) => patch("A", p)}
-            onLoadText={(t) => loadText("A", t)}
+            onLoadText={(t) => patch("A", { text: t })}
           />
           <DepositionPanel
             side="B"
@@ -141,8 +143,9 @@ export function InputView({
             draft={draft.b}
             parsed={parsedB}
             error={errB}
+            caption={captionB}
             onChange={(p) => patch("B", p)}
-            onLoadText={(t) => loadText("B", t)}
+            onLoadText={(t) => patch("B", { text: t })}
           />
         </div>
 

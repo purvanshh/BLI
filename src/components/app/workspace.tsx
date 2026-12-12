@@ -8,7 +8,7 @@ import { ConfirmDialog } from "@/components/app/confirm-dialog";
 import { ProgressView, type StepState } from "@/components/app/progress-view";
 import { Toast } from "@/components/app/toast";
 import { EMPTY_DRAFT, InputView, type InputDraft } from "@/components/input/input-view";
-import { ResultsView, type CaseInfo } from "@/components/review/results-view";
+import { ResultsView } from "@/components/review/results-view";
 import { Button } from "@/components/ui/button";
 import { ClientAnalysisError, requestAnalysis } from "@/lib/client/analyze-client";
 import { loadJSON, removeKey, saveJSON } from "@/lib/client/storage";
@@ -19,7 +19,6 @@ type View = "input" | "running" | "results";
 
 interface SavedResult {
   result: AnalysisResult;
-  caseInfo: CaseInfo;
 }
 
 const INITIAL_STEPS: Record<PipelineStep, StepState> = {
@@ -92,19 +91,13 @@ export function Workspace() {
 
     const controller = new AbortController();
     abortRef.current = controller;
-    const caseInfo: CaseInfo = {
-      witnessA: draft.a.witness.trim(),
-      witnessB: draft.b.witness.trim(),
-      dateA: draft.a.date.trim(),
-      dateB: draft.b.date.trim(),
-    };
     try {
       const result = await requestAnalysis(
         { a: draft.a, b: draft.b, keyEntities: draft.keyEntities },
         (step, st, detail) => setSteps((prev) => ({ ...prev, [step]: { status: st, detail } })),
         controller.signal,
       );
-      const next = { result, caseInfo };
+      const next = { result };
       setSaved(next);
       saveJSON("result", next);
       setView("results");
@@ -161,7 +154,7 @@ export function Workspace() {
         {view === "running" ? (
           <ProgressView steps={steps} startedAt={startedAt} mode={mode} onCancel={cancel} />
         ) : view === "results" && saved ? (
-          <ResultsView key={saved.result.meta.analyzedAt} result={saved.result} caseInfo={saved.caseInfo} onNotify={notify} />
+          <ResultsView key={saved.result.meta.analyzedAt} result={saved.result} onNotify={notify} />
         ) : (
           <>
             {error ? (

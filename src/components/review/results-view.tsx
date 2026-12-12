@@ -1,7 +1,7 @@
 "use client";
 
 import { clsx } from "clsx";
-import { Check, ClipboardCopy, Download, FileSearch, Printer, TrendingUp, TrendingDown } from "lucide-react";
+import { AlertTriangle, Check, ClipboardCopy, Download, FileSearch, Printer, TrendingUp, TrendingDown } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
@@ -13,12 +13,6 @@ import { FindingCard } from "./finding-card";
 import { TYPE_STYLES } from "./labels";
 import { TranscriptPanel } from "./transcript-panel";
 
-export interface CaseInfo {
-  witnessA: string;
-  witnessB: string;
-  dateA: string;
-  dateB: string;
-}
 
 type TypeFilter = "all" | Finding["type"];
 type SortKey = "severity" | "confidence" | "transcript";
@@ -66,11 +60,9 @@ function Segmented<T extends string>({
 
 export function ResultsView({
   result,
-  caseInfo,
   onNotify,
 }: {
   result: AnalysisResult;
-  caseInfo: CaseInfo;
   onNotify: (message: string) => void;
 }) {
   const [typeFilter, setTypeFilter] = useState<TypeFilter>("all");
@@ -83,10 +75,12 @@ export function ResultsView({
   const [copied, setCopied] = useState(false);
   const cardRefs = useRef(new Map<string, HTMLElement>());
 
-  const dates = { a: caseInfo.dateA, b: caseInfo.dateB };
-  const labelA = depositionLabel("A", caseInfo.dateA);
-  const labelB = depositionLabel("B", caseInfo.dateB);
-  const witness = caseInfo.witnessA || caseInfo.witnessB;
+  // Witness and dates as the server resolved them from the transcripts.
+  const kase = result.case;
+  const dates = { a: kase.a.date, b: kase.b.date };
+  const labelA = depositionLabel("A", kase.a.date);
+  const labelB = depositionLabel("B", kase.b.date);
+  const witness = kase.witness;
 
   const counts = useMemo(() => {
     const c = { direct: 0, inferential: 0, high: 0, medium: 0, low: 0 };
@@ -142,7 +136,7 @@ export function ResultsView({
     return () => window.removeEventListener("keydown", onKey);
   }, [visible, selected, select]);
 
-  const memoContext = { witness, a: { date: caseInfo.dateA }, b: { date: caseInfo.dateB } };
+  const memoContext = { witness, a: { date: kase.a.date }, b: { date: kase.b.date } };
 
   const copyMemo = async () => {
     const memo = buildMemo(result, memoContext);
@@ -189,7 +183,7 @@ export function ResultsView({
     <TranscriptPanel
       transcript={result.transcripts.a}
       title={labelA}
-      subtitle={`Deposition A${caseInfo.witnessA ? ` · ${caseInfo.witnessA}` : ""}`}
+      subtitle={`Deposition A${kase.a.witness ? ` · ${kase.a.witness}` : ""}`}
       findings={result.findings}
       selected={selected}
       selectionTick={tick}
@@ -205,7 +199,7 @@ export function ResultsView({
     <TranscriptPanel
       transcript={result.transcripts.b}
       title={labelB}
-      subtitle={`Deposition B${caseInfo.witnessB ? ` · ${caseInfo.witnessB}` : ""}`}
+      subtitle={`Deposition B${kase.b.witness ? ` · ${kase.b.witness}` : ""}`}
       findings={result.findings}
       selected={selected}
       selectionTick={tick}
@@ -247,11 +241,32 @@ export function ResultsView({
                   <span>
                     <span className="font-medium text-ink">Hedging {drift.direction === "up" ? "up" : "down"}:</span>{" "}
                     {drift.a.hedges} hedges in {labelA} → {drift.b.hedges} in {labelB}
-                    <span className="hidden text-ink-3 xl:inline"> ({drift.a.perAnswer} → {drift.b.perAnswer} per answer). Credibility signal, not a contradiction.</span>
+                    <span className="hidden text-ink-3 xl:inline"> ({drift.a.perAnswer} → {drift.b.perAnswer} per answer)</span>
                   </span>
                 </span>
               ) : null}
             </p>
+            {result.keyEntities.entered.length + result.keyEntities.detected.length > 0 ? (
+              <p className="mt-1 text-[13.5px] text-ink-3">
+                Key people and places:{" "}
+                <span className="text-ink-2">
+                  {[...result.keyEntities.entered, ...result.keyEntities.detected].join(", ")}
+                </span>
+                {result.keyEntities.detected.length > 0 ? (
+                  <span> ({result.keyEntities.entered.length ? "plus names" : "names"} asked about in both depositions)</span>
+                ) : null}
+              </p>
+            ) : null}
+            {kase.notes.length > 0 ? (
+              <div role="note" className="mt-2 flex max-w-[900px] items-start gap-2 rounded-[5px] border border-inferential-rule bg-inferential-soft px-3 py-2 text-[13.5px] leading-snug text-ink-2">
+                <AlertTriangle aria-hidden className="mt-[2px] size-3.5 shrink-0 text-inferential" />
+                <ul className="space-y-0.5">
+                  {kase.notes.map((n) => (
+                    <li key={n}>{n}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
           </div>
           <div className="no-print flex flex-wrap items-center gap-2">
             <Button size="sm" onClick={copyMemo}>
@@ -413,6 +428,7 @@ export function ResultsView({
               dates={dates}
               open={dismissedOpen || result.findings.length === 0}
               onToggle={setDismissedOpen}
+              setAside={result.meta.setAside ?? 0}
             />
           </div>
 

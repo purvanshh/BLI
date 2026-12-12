@@ -64,6 +64,66 @@ export function scopeMismatch(f: Features): boolean {
   return f.scope.a !== null && f.scope.b !== null && f.scope.a !== f.scope.b;
 }
 
+/** Absolutes that exclude something, as opposed to universals that assert ("all", "the whole"). */
+const EXCLUSIVE = new Set(["never", "alone", "no one", "nobody", "nothing", "none", "not once", "nowhere", "anyone", "anybody", "anywhere"]);
+
+/** Question similarity at which two answers count as related for the denial rule. */
+const RELATED_QUESTIONS = 0.15;
+
+/**
+ * Two answers are related when their questions overlap, their full Q/As
+ * share at least two topical words, or both are about a place.
+ */
+export function isRelated(f: Features): boolean {
+  return f.questionSimilarity >= RELATED_QUESTIONS || f.sharedTerms >= 2 || Boolean(f.scope.a && f.scope.b);
+}
+
+export const SCOPE_BRIDGE =
+  "Someone who has been in the surrounding area would know roughly where the place itself is.";
+
+function isAffirmative(f: Features, side: "a" | "b"): boolean {
+  return !f.negated[side] && f.absolutes[side].length === 0;
+}
+
+/**
+ * A denial on one side met by an affirmative admission on the other.
+ * Counts when the denial is absolute ("alone", "never", "nothing"), or
+ * when it is a plain denial and the place scope shifts (the warehouse vs
+ * that part of town). Both need one assumption to conflict, so the pair
+ * is an inferred conflict, never a compatible one. A plain denial against
+ * an admission at the same scope ("no key of my own" vs "borrowed a key")
+ * is left to the model's judgement.
+ */
+export function denialAgainstAdmission(f: Features): { hit: boolean; reason: string; bridge: string } {
+  const miss = { hit: false, reason: "", bridge: "" };
+  if (!isRelated(f)) return miss;
+  for (const [deny, admit] of [
+    ["a", "b"],
+    ["b", "a"],
+  ] as const) {
+    if (!isAffirmative(f, admit)) continue;
+    // Only exclusionary absolutes deny something; "all evening" or "the
+    // whole meeting" assert, and are left to the model.
+    const term = f.absolutes[deny].find((t) => EXCLUSIVE.has(t));
+    const earlier = deny === "a";
+    if (term) {
+      return {
+        hit: true,
+        reason: `"${term}" in the ${earlier ? "earlier" : "later"} answer is contradicted by the ${earlier ? "later" : "earlier"} admission`,
+        bridge: `If what the ${earlier ? "later" : "earlier"} answer describes happened, the ${earlier ? "earlier" : "later"} "${term}" cannot be literally true.`,
+      };
+    }
+    if (f.negated[deny] && scopeMismatch(f)) {
+      return {
+        hit: true,
+        reason: `A denial about the ${f.scope[deny]} is met by an admission about the ${f.scope[admit]}`,
+        bridge: SCOPE_BRIDGE,
+      };
+    }
+  }
+  return miss;
+}
+
 export function scoreConfidence(input: ScoreInput): {
   confidence: number;
   band: ConfidenceBand;

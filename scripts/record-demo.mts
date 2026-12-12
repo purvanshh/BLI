@@ -8,8 +8,9 @@
  * shows exactly which candidates moved.
  */
 import { writeFileSync } from "node:fs";
-import OpenAI from "openai";
 import { detectCandidates } from "@/lib/llm/detect";
+import { getConfig } from "@/lib/llm/env";
+import { createProvider } from "@/lib/llm/providers";
 import { parseTranscript } from "@/lib/pipeline/parse";
 import { SAMPLE } from "@/lib/sample";
 
@@ -19,12 +20,11 @@ try {
   // No .env file.
 }
 
-const apiKey = process.env.OPENAI_API_KEY?.trim();
-if (!apiKey) {
-  console.error("record-demo needs OPENAI_API_KEY.");
+const config = getConfig();
+if (config.mode !== "live") {
+  console.error("record-demo needs OPENAI_API_KEY or ANTHROPIC_API_KEY.");
   process.exit(1);
 }
-const model = process.env.OPENAI_MODEL?.trim() || "gpt-5.4-mini";
 
 const out = await detectCandidates(
   {
@@ -32,7 +32,7 @@ const out = await detectCandidates(
     b: parseTranscript(SAMPLE.b.text, "B"),
     meta: { a: { witness: SAMPLE.a.witness, date: SAMPLE.a.date }, b: { witness: SAMPLE.b.witness, date: SAMPLE.b.date } },
   },
-  { client: new OpenAI({ apiKey }), model, effort: "medium", timeoutMs: 180_000 },
+  { provider: createProvider(config), timeoutMs: 180_000, samples: config.samples },
 );
 
 writeFileSync(

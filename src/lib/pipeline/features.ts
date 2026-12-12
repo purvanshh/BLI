@@ -51,6 +51,19 @@ export function detectScope(text: string): string | null {
   return null;
 }
 
+/** Verbs and fillers every testimony uses; sharing them says nothing about topic. */
+const GENERIC = new Set(
+  `know knew known don't didn't doesn't isn't wasn't can't couldn't won't think thought remember recall mean
+  said say says really just like sure maybe around about time went go going came come back got get getting
+  told tell asked ask yes yeah okay well even still also much many thing things something anything`.split(/\s+/),
+);
+
+export function sharedTerms(qa: QAPair, qb: QAPair): number {
+  const words = (p: QAPair) => contentWords(`${p.question} ${p.answer}`).filter((w) => !GENERIC.has(w));
+  const b = new Set(words(qb));
+  return new Set(words(qa).filter((w) => b.has(w))).size;
+}
+
 export function questionSimilarity(qa: QAPair, qb: QAPair): number {
   return round(jaccard(contentWords(qa.question), contentWords(qb.question)), 2);
 }
@@ -65,6 +78,47 @@ export function parseKeyEntities(raw: string): string[] {
     .map((s) => s.trim())
     .filter((s) => s.length > 1)
     .slice(0, 25);
+}
+
+/** Capitalised words that are not names: question openers, months, days. */
+const NOT_NAMES = new Set(
+  `a an and as at but by did do does for had has have he her his how i if in is it its me mr mrs ms dr my no
+  now of on or our she so tell that the their then there they this to was we were what when where which who
+  why will with would yes you your walk q
+  january february march april may june july august september october november december
+  monday tuesday wednesday thursday friday saturday sunday`.split(/\s+/),
+);
+
+function namesIn(text: string): string[] {
+  const out: string[] = [];
+  // Runs of capitalised words, e.g. "Daniel Cho", "Hargrove Street", "Mr. Hale".
+  for (const m of text.matchAll(/(?:[A-Z][a-z]+\.?\s+)*[A-Z][a-z]+/g)) {
+    const words = m[0].split(/\s+/).map((w) => w.replace(/\.$/, ""));
+    const kept = words.filter((w) => !NOT_NAMES.has(w.toLowerCase()));
+    if (kept.length === 0) continue;
+    const start = m.index ?? 0;
+    const sentenceStart = start === 0 || /[.?!]\s*$/.test(text.slice(0, start));
+    // A lone capitalised word that opens a sentence is just a sentence start.
+    if (kept.length === 1 && sentenceStart && kept[0] === words[0]) continue;
+    if (kept.join(" ").length >= 3) out.push(kept.join(" "));
+  }
+  return out;
+}
+
+/**
+ * Key people and places the examining lawyer asked about in both
+ * depositions. Re-examining a name months later marks it as central to
+ * the case, so findings that touch it rank high severity even when the
+ * "Key people and places" field is left empty.
+ */
+export function detectKeyEntities(a: { pairs: QAPair[] }, b: { pairs: QAPair[] }): string[] {
+  const qa = a.pairs.map((p) => p.question).join(" ");
+  const qb = b.pairs.map((p) => p.question).join(" ");
+  const found: string[] = [];
+  for (const name of [...new Set(namesIn(qa))]) {
+    if (mentionsEntity(qb, name) && !found.some((f) => mentionsEntity(f, name))) found.push(name);
+  }
+  return found.slice(0, 10);
 }
 
 /**
@@ -111,6 +165,7 @@ export function extractFeatures(
     timeGapMinutes: gap,
     toleranceMinutes: gap === null ? null : timeTolerance(eitherHedged),
     questionSimilarity: questionSimilarity(pairA, pairB),
+    sharedTerms: sharedTerms(pairA, pairB),
     scope: { a: scopeA, b: scopeB },
     keyEntities: keyEntities.filter((e) => mentionsEntity(context, e)),
   };

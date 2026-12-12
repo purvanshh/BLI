@@ -43,6 +43,11 @@ export const ABSOLUTES = [
   "alone",
   "no one",
   "nobody",
+  // In a denial these are as blanket as "no one" ("I didn't see anyone").
+  "anyone",
+  "anybody",
+  "anywhere",
+  "nowhere",
   "nothing",
   "always",
   "none",

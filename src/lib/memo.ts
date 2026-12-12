@@ -41,9 +41,13 @@ export function buildMemo(result: AnalysisResult, ctx: MemoContext, findings: Fi
   lines.push(
     `**Summary:** ${direct} direct contradiction${direct === 1 ? "" : "s"}, ${inferred} inferred conflict${inferred === 1 ? "" : "s"}, ${result.dismissed.length} candidate${result.dismissed.length === 1 ? "" : "s"} dismissed.`,
   );
+  if (result.case.notes.length > 0) {
+    lines.push("");
+    for (const n of result.case.notes) lines.push(`**Check:** ${n}`);
+  }
   if (result.hedgeDrift.note) {
     lines.push("");
-    lines.push(`**Credibility note:** ${result.hedgeDrift.note}`);
+    lines.push(`**Hedging:** ${result.hedgeDrift.note}`);
   }
   lines.push("");
 
@@ -86,6 +90,9 @@ export function buildMemo(result: AnalysisResult, ctx: MemoContext, findings: Fi
           ? `${citationLabel("A", ctx.a.date, d.a.number)} / ${citationLabel("B", ctx.b.date, d.b.number)}`
           : "uncited";
       lines.push(`- **${d.reasonLabel}** (${cites}): "${quoteLine(d.a.quote)}" vs "${quoteLine(d.b.quote)}". ${d.detail}`);
+    }
+    if (result.meta.setAside > 0) {
+      lines.push(`- ${result.meta.setAside} more pair${result.meta.setAside === 1 ? " was" : "s were"} set aside as unrelated or as the same answer repeated.`);
     }
     lines.push("");
   }

@@ -4,7 +4,7 @@
  * blocked site data); every call is guarded and the app works without it.
  */
 
-const PREFIX = "contradiction-review:v1:";
+const PREFIX = "contradiction-review:v2:";
 
 export function loadJSON<T>(key: string): T | null {
   try {

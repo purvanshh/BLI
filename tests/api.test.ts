@@ -70,7 +70,7 @@ describe("GET /api/status", () => {
   it("reports demo mode without a key", async () => {
     vi.stubEnv("OPENAI_API_KEY", "");
     const { GET } = await import("@/app/api/status/route");
-    expect(await (await GET()).json()).toEqual({ mode: "demo", model: null });
+    expect(await (await GET()).json()).toEqual({ mode: "demo", provider: null, model: null });
   });
 
   it("reports live mode and the model, never the key", async () => {
@@ -78,7 +78,7 @@ describe("GET /api/status", () => {
     vi.stubEnv("OPENAI_MODEL", "gpt-5.4-mini");
     const { GET } = await import("@/app/api/status/route");
     const text = await (await GET()).text();
-    expect(JSON.parse(text)).toEqual({ mode: "live", model: "gpt-5.4-mini" });
+    expect(JSON.parse(text)).toEqual({ mode: "live", provider: "openai", model: "gpt-5.4-mini" });
     expect(text).not.toContain("sk-proj");
   });
 });
@@ -129,7 +129,8 @@ describe("POST /api/analyze (live mode)", () => {
     expect(last.type).toBe("result");
     if (last.type === "result") {
       expect(last.result.meta.mode).toBe("live");
-      expect(last.result.findings).toHaveLength(0);
+      // The fake model returned nothing; the time check still finds bedtime.
+      expect(last.result.findings.map((f) => f.origin)).toEqual(["time-check"]);
     }
   });
 });

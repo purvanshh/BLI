@@ -69,7 +69,6 @@ export type ConfidenceBand = "strong" | "moderate" | "weak";
 export type DismissalReason =
   | "within_tolerance"
   | "compatible"
-  | "different_scope"
   | "no_bridge"
   | "quote_not_found"
   | "invalid_pair";
@@ -110,12 +109,16 @@ export interface Features {
   timeGapMinutes: number | null;
   toleranceMinutes: number | null;
   questionSimilarity: number;
+  /** Content words the two full Q/A pairs share (relatedness beyond the questions). */
+  sharedTerms: number;
   scope: { a: string | null; b: string | null };
   keyEntities: string[];
 }
 
 export interface Finding {
   id: string;
+  /** Who proposed the pair: the model, or the deterministic time check. */
+  origin: "model" | "time-check";
   type: Exclude<ContradictionType, "false_positive">;
   proposedType: ContradictionType;
   topic: Topic;
@@ -134,6 +137,7 @@ export interface Finding {
 
 export interface Dismissed {
   id: string;
+  origin: "model" | "time-check";
   reason: DismissalReason;
   reasonLabel: string;
   detail: string;
@@ -152,16 +156,38 @@ export interface HedgeDrift {
   direction: "up" | "down" | "flat";
 }
 
+export interface CaseSide {
+  witness: string;
+  date: string;
+  /** Where each value came from: the transcript's caption wins over the form. */
+  witnessFrom: "transcript" | "form" | "none";
+  dateFrom: "transcript" | "form" | "none";
+}
+
+export interface CaseInfo {
+  a: CaseSide;
+  b: CaseSide;
+  /** The witness name to show: A's, else B's. */
+  witness: string;
+  /** Disagreements between the form and the transcripts, in plain words. */
+  notes: string[];
+}
+
 export interface AnalysisMeta {
   mode: "live" | "demo";
   model: string;
   latencyMs: number;
   llmAttempts: number;
   candidates: number;
+  /** Compatible pairs set aside as unrelated or repeated answers. */
+  setAside: number;
   analyzedAt: string;
 }
 
 export interface AnalysisResult {
+  case: CaseInfo;
+  /** Key people and places used for severity. */
+  keyEntities: { entered: string[]; detected: string[] };
   findings: Finding[];
   dismissed: Dismissed[];
   hedgeDrift: HedgeDrift;

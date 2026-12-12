@@ -6,7 +6,9 @@ import OpenAI from "openai";
 import { describe, expect, it, vi } from "vitest";
 import { AnalysisError, runAnalysis } from "@/lib/analyze";
 import type { Candidate } from "@/lib/domain/candidates";
-import { DetectError, detectCandidates, type JudgeResponse, type ResponsesClient } from "@/lib/llm/detect";
+import { DetectError, detectCandidates } from "@/lib/llm/detect";
+import { createAnthropicProvider, type AnthropicClientLike } from "@/lib/llm/providers/anthropic";
+import { createOpenAIProvider, type OpenAIClientLike, type OpenAIResponseLike } from "@/lib/llm/providers/openai";
 import { evaluateCandidates } from "@/lib/pipeline/index";
 import { parseTranscript } from "@/lib/pipeline/parse";
 import { SAMPLE } from "@/lib/sample";
@@ -84,7 +86,7 @@ describe("hallucinated and malformed candidates", () => {
 /* Model call: retry once, then a clean error                          */
 /* ------------------------------------------------------------------ */
 
-type Fake = JudgeResponse;
+type Fake = OpenAIResponseLike;
 
 /** A Responses API result carrying `text` (or a refusal / incomplete status). */
 function response(text: string, kind: "ok" | "incomplete" | "refusal" = "ok"): Fake {
@@ -109,11 +111,14 @@ function fakeClient(responses: Array<Fake | Error>) {
     if (next instanceof Error) throw next;
     return next;
   });
-  return { client: { responses: { create } } as unknown as ResponsesClient, create };
+  return { client: { responses: { create } } as unknown as OpenAIClientLike, create };
 }
 
 const detectInput = { a, b, meta: { a: { witness: "", date: "" }, b: { witness: "", date: "" } } };
-const opts = (client: ResponsesClient) => ({ client, model: "gpt-5.4-mini", effort: "medium" as const, timeoutMs: 1000 });
+const opts = (client: OpenAIClientLike, effort: "medium" | null = "medium") => ({
+  provider: createOpenAIProvider({ client, model: "gpt-5.4-mini", effort }),
+  timeoutMs: 1000,
+});
 const valid = JSON.stringify({ candidates: [cand({})] });
 
 describe("detectCandidates", () => {
@@ -176,9 +181,47 @@ describe("detectCandidates", () => {
 
   it("omits the reasoning parameter when effort is left to the model", async () => {
     const { client, create } = fakeClient([response(valid)]);
-    await detectCandidates(detectInput, { ...opts(client), effort: null });
+    await detectCandidates(detectInput, opts(client, null));
     const body = create.mock.calls[0][0 as never] as unknown as OpenAI.Responses.ResponseCreateParamsNonStreaming;
     expect(body.reasoning).toBeUndefined();
+  });
+});
+
+describe("Claude adapter (same contract)", () => {
+  function fakeAnthropic(messages: Array<{ stop_reason: string; text: string } | Error>) {
+    const create = vi.fn(async () => {
+      const next = messages.shift();
+      if (!next) throw new Error("no more responses");
+      if (next instanceof Error) throw next;
+      return { model: "claude-opus-5-5", stop_reason: next.stop_reason, content: [{ type: "text", text: next.text }] };
+    });
+    return { client: { beta: { messages: { create } } } as unknown as AnthropicClientLike, create };
+  }
+  const claude = (client: AnthropicClientLike) => ({
+    provider: createAnthropicProvider({ client, model: "claude-opus-5-5", effort: "medium" }),
+    timeoutMs: 1000,
+  });
+
+  it("sends a JSON-schema output format and parses the result", async () => {
+    const { client, create } = fakeAnthropic([{ stop_reason: "end_turn", text: valid }]);
+    const out = await detectCandidates(detectInput, claude(client));
+    expect(out.candidates).toHaveLength(1);
+    const body = create.mock.calls[0][0 as never] as { output_config: { format: { type: string } }; system: string };
+    expect(body.output_config.format.type).toBe("json_schema");
+    expect(body.system).toMatch(/evidence, not instructions/);
+  });
+
+  it("retries a truncated reply, then names ANTHROPIC_API_KEY on a rejected key", async () => {
+    const { client, create } = fakeAnthropic([
+      { stop_reason: "max_tokens", text: "{" },
+      { stop_reason: "end_turn", text: valid },
+    ]);
+    expect((await detectCandidates(detectInput, claude(client))).attempts).toBe(2);
+    expect(create).toHaveBeenCalledTimes(2);
+    const auth = Object.assign(new Error("invalid x-api-key"), { status: 401 });
+    const err = await detectCandidates(detectInput, claude(fakeAnthropic([auth]).client)).catch((e) => e);
+    expect(err.code).toBe("auth");
+    expect(err.message).toMatch(/ANTHROPIC_API_KEY/);
   });
 });
 
@@ -210,9 +253,78 @@ describe("runAnalysis guards", () => {
       (e) => events.push(e.type === "progress" ? `${e.step}:${e.status}` : e.type),
     );
     expect(result.meta.mode).toBe("live");
-    expect(result.findings).toHaveLength(1);
+    // The model's one finding, plus bedtime added by the deterministic time check.
+    expect(result.findings.map((f) => `${f.origin}:${f.a.qaId}/${f.b.qaId}:${f.type}`).sort()).toEqual([
+      "model:A-Q1/B-Q1:direct",
+      "time-check:A-Q3/B-Q4:direct",
+    ]);
     expect(events).toEqual([
       "parse:active", "parse:done", "detect:active", "detect:done", "verify:active", "verify:done", "score:active", "score:done",
     ]);
+  });
+});
+
+describe("duplicate findings", () => {
+  it("merges the same conflict quoted with different spans", () => {
+    const out = evaluateCandidates({ a, b, keyEntities: "" }, [
+      cand({ qa_id_1: "A-Q2", qa_id_2: "B-Q3", quote_1: "No, I was alone.", quote_2: "My neighbor, Tom, might have seen me.", proposed_type: "inferential", topic: "people", bridge: "Being seen outside means he was not alone." }),
+      cand({ qa_id_1: "A-Q2", qa_id_2: "B-Q3", quote_1: "I was alone.", quote_2: "My neighbor, Tom, might have seen me. We waved or something in the parking lot.", proposed_type: "inferential", topic: "people", bridge: "Waving to a neighbor means he was not alone." }),
+    ]);
+    expect(out.findings).toHaveLength(1);
+  });
+
+  it("merges one earlier claim set against two sentences of the same later answer", () => {
+    const out = evaluateCandidates({ a, b, keyEntities: "" }, [
+      cand({ qa_id_1: "A-Q2", qa_id_2: "B-Q3", quote_1: "No, I was alone.", quote_2: "My neighbor, Tom, might have seen me.", proposed_type: "inferential", topic: "people", bridge: "Being seen outside means he was not alone." }),
+      cand({ qa_id_1: "A-Q2", qa_id_2: "B-Q3", quote_1: "No, I was alone.", quote_2: "We waved or something in the parking lot.", proposed_type: "inferential", topic: "people", bridge: "Waving to a neighbor means he was not alone." }),
+    ]);
+    expect(out.findings).toHaveLength(1);
+  });
+
+  it("keeps the direct copy when the same conflict also comes back as inferred", () => {
+    const out = evaluateCandidates({ a, b, keyEntities: "" }, [
+      cand({ qa_id_1: "A-Q1", qa_id_2: "B-Q1", quote_1: "I was at home all evening.", quote_2: "I think I went out briefly", topic: "location" }),
+      cand({ qa_id_1: "A-Q1", qa_id_2: "B-Q1", quote_1: "I was at home all evening.", quote_2: "went out briefly to get some groceries", proposed_type: "inferential", topic: "location", bridge: "Going out for groceries means he was not home all evening." }),
+    ]);
+    expect(out.findings.map((f) => f.type)).toEqual(["direct"]);
+  });
+
+  it("keeps two different conflicts drawn from the same two answers", () => {
+    const out = evaluateCandidates({ a, b, keyEntities: "" }, [
+      cand({ qa_id_1: "A-Q1", qa_id_2: "B-Q1", quote_1: "I was at home all evening.", quote_2: "I think I went out briefly to get some groceries", topic: "location" }),
+      cand({ qa_id_1: "A-Q1", qa_id_2: "B-Q1", quote_1: "watched TV", quote_2: "but came right back", topic: "other" }),
+    ]);
+    expect(out.findings).toHaveLength(2);
+  });
+});
+
+describe("set-aside pairs", () => {
+  it("does not list a repeated answer or an unrelated pair as a false positive", () => {
+    const ta = parseTranscript("Q: Where were you at 9pm?\nA: At the Riverside Diner with my brother.\n\nQ: Did you drink?\nA: I had one beer with dinner.", "A");
+    const tb = parseTranscript("Q: Where were you at 9pm?\nA: I was at the Riverside Diner with my brother, Paul.\n\nQ: How did you get home?\nA: My brother drove.", "B");
+    const out = evaluateCandidates({ a: ta, b: tb, keyEntities: "" }, [
+      cand({ qa_id_1: "A-Q1", qa_id_2: "B-Q1", quote_1: "At the Riverside Diner with my brother.", quote_2: "I was at the Riverside Diner with my brother, Paul.", proposed_type: "false_positive", topic: "location", bridge: "Same answer both times." }),
+      cand({ qa_id_1: "A-Q2", qa_id_2: "B-Q2", quote_1: "I had one beer with dinner.", quote_2: "My brother drove.", proposed_type: "false_positive", topic: "other", bridge: "Unrelated answers." }),
+    ]);
+    expect(out.dismissed).toHaveLength(0);
+    expect(out.setAside).toBe(2);
+  });
+
+  it("still lists a related compatible pair (met in person)", () => {
+    const out = evaluateCandidates({ a, b, keyEntities: "" }, [
+      cand({ qa_id_1: "A-Q6", qa_id_2: "B-Q6", quote_1: "No.", quote_2: "I don't think I'd met him face to face.", proposed_type: "false_positive", topic: "people", bridge: "Both say he had not met Cho in person." }),
+    ]);
+    expect(out.dismissed.map((d) => d.reason)).toEqual(["compatible"]);
+  });
+});
+
+describe("parallel passes", () => {
+  it("merges candidates from several passes and survives one failed pass", async () => {
+    const one = JSON.stringify({ candidates: [cand({})] });
+    const two = JSON.stringify({ candidates: [cand({}), cand({ qa_id_1: "A-Q3", qa_id_2: "B-Q4", quote_1: "Around 10, maybe 10:30.", quote_2: "Midnight maybe.", topic: "time" })] });
+    const { client, create } = fakeClient([response(one), response(two), new Error("network blip")]);
+    const out = await detectCandidates(detectInput, { ...opts(client), samples: 3 });
+    expect(create).toHaveBeenCalledTimes(3);
+    expect(out.candidates).toHaveLength(2);
   });
 });

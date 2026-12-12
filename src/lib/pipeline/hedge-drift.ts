@@ -35,9 +35,9 @@ export function hedgeDrift(
   const fmt = (s: typeof sa) => `${s.hedges} hedge${s.hedges === 1 ? "" : "s"} in ${s.answers} answers`;
   let note: string | null = null;
   if (direction === "up") {
-    note = `Hedging rose sharply from ${labels.a} (${fmt(sa)}) to ${labels.b} (${fmt(sb)}). The witness is less certain now than before.`;
+    note = `Hedging rose from ${fmt(sa)} (${labels.a}) to ${fmt(sb)} (${labels.b}).`;
   } else if (direction === "down") {
-    note = `Hedging fell from ${labels.a} (${fmt(sa)}) to ${labels.b} (${fmt(sb)}). The later account is more assertive.`;
+    note = `Hedging fell from ${fmt(sa)} (${labels.a}) to ${fmt(sb)} (${labels.b}).`;
   }
   return { a: sa, b: sb, note, direction };
 }

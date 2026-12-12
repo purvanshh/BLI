@@ -5,9 +5,9 @@
  * progress for each pipeline step, then exactly one `result` or `error`.
  * The API key never leaves the server.
  */
-import OpenAI from "openai";
 import { AnalysisError, runAnalysis, type Detector } from "@/lib/analyze";
 import { getConfig } from "@/lib/config";
+import { createProvider } from "@/lib/llm/providers";
 import { AnalyzeRequestSchema, type AnalyzeEvent } from "@/lib/domain/types";
 import { BodyTooLargeError, clientKey, createRateLimiter, readBodyCapped } from "@/lib/server/guards";
 
@@ -64,13 +64,7 @@ export async function POST(request: Request) {
     config.mode === "live"
       ? {
           mode: "live",
-          options: {
-            client: new OpenAI({ apiKey: config.apiKey ?? undefined }),
-            model: config.model,
-            effort: config.effort,
-            timeoutMs: config.timeoutMs,
-            signal: upstream.signal,
-          },
+          options: { provider: createProvider(config), timeoutMs: config.timeoutMs, samples: config.samples, signal: upstream.signal },
         }
       : { mode: "demo" };
 

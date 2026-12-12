@@ -2,7 +2,7 @@
  * The whole pipeline, end to end, with progress callbacks. The route
  * handler streams these events to the browser; tests call it directly.
  */
-import type { Candidate } from "@/lib/domain/candidates";
+import type { Candidate, ProposedCandidate } from "@/lib/domain/candidates";
 import { depositionLabel } from "@/lib/domain/labels";
 import type {
   AnalysisResult,
@@ -14,7 +14,9 @@ import { DetectError, type DetectOptions, detectCandidates } from "@/lib/llm/det
 import demoFixture from "@/lib/llm/demo-fixture.json";
 import { hedgeDrift } from "@/lib/pipeline/hedge-drift";
 import { evaluateCandidates } from "@/lib/pipeline/index";
+import { resolveCaseInfo } from "@/lib/pipeline/case-info";
 import { parseTranscript } from "@/lib/pipeline/parse";
+import { timeCheckCandidates } from "@/lib/pipeline/time-check";
 import { isSampleInput } from "@/lib/sample";
 import { DetectionSchema } from "@/lib/domain/candidates";
 
@@ -52,6 +54,7 @@ export async function runAnalysis(req: AnalyzeRequest, detector: Detector, emit:
       `No question-and-answer pairs found in ${empty.join(" and ")}. Each question must start with "Q:" and each answer with "A:" on its own line.`,
     );
   }
+  const caseInfo = resolveCaseInfo({ a: req.a, b: req.b }, a, b);
   emit({
     type: "progress",
     step: "parse",
@@ -68,7 +71,7 @@ export async function runAnalysis(req: AnalyzeRequest, detector: Detector, emit:
     if (!isSampleInput(req.a.text, req.b.text)) {
       throw new AnalysisError(
         "demo_mismatch",
-        "Demo mode can only analyse the bundled sample transcripts. Add an OPENAI_API_KEY to your .env file to analyse your own.",
+        "Demo mode can only analyse the bundled sample transcripts. Add an OPENAI_API_KEY or ANTHROPIC_API_KEY to your .env file to analyse your own.",
       );
     }
     candidates = loadDemoCandidates();
@@ -76,7 +79,7 @@ export async function runAnalysis(req: AnalyzeRequest, detector: Detector, emit:
   } else {
     try {
       const out = await detectCandidates(
-        { a, b, meta: { a: { witness: req.a.witness, date: req.a.date }, b: { witness: req.b.witness, date: req.b.date } } },
+        { a, b, meta: { a: caseInfo.a, b: caseInfo.b } },
         detector.options,
       );
       candidates = out.candidates;
@@ -87,11 +90,19 @@ export async function runAnalysis(req: AnalyzeRequest, detector: Detector, emit:
       throw err;
     }
   }
-  emit({ type: "progress", step: "detect", status: "done", detail: `${candidates.length} candidates` });
+  const fromModel: ProposedCandidate[] = candidates.map((c) => ({ ...c, origin: "model" as const }));
+  const fromTimeCheck = timeCheckCandidates(a, b, fromModel);
+  const proposed = [...fromModel, ...fromTimeCheck];
+  emit({
+    type: "progress",
+    step: "detect",
+    status: "done",
+    detail: `${proposed.length} candidates${fromTimeCheck.length ? `, ${fromTimeCheck.length} from the time check` : ""}`,
+  });
 
   // Steps 3-7 - verify, extract, reclassify, score, order.
   emit({ type: "progress", step: "verify", status: "active" });
-  const evaluated = evaluateCandidates({ a, b, keyEntities: req.keyEntities }, candidates);
+  const evaluated = evaluateCandidates({ a, b, keyEntities: req.keyEntities }, proposed);
   const rejected = evaluated.dismissed.filter((d) => d.reason === "quote_not_found").length;
   emit({
     type: "progress",
@@ -102,12 +113,14 @@ export async function runAnalysis(req: AnalyzeRequest, detector: Detector, emit:
 
   emit({ type: "progress", step: "score", status: "active" });
   const drift = hedgeDrift(a, b, {
-    a: depositionLabel("A", req.a.date),
-    b: depositionLabel("B", req.b.date),
+    a: depositionLabel("A", caseInfo.a.date),
+    b: depositionLabel("B", caseInfo.b.date),
   });
   emit({ type: "progress", step: "score", status: "done" });
 
   return {
+    case: caseInfo,
+    keyEntities: evaluated.keyEntities,
     findings: evaluated.findings,
     dismissed: evaluated.dismissed,
     hedgeDrift: drift,
@@ -117,7 +130,8 @@ export async function runAnalysis(req: AnalyzeRequest, detector: Detector, emit:
       model,
       latencyMs: Date.now() - started,
       llmAttempts: attempts,
-      candidates: candidates.length,
+      candidates: proposed.length,
+      setAside: evaluated.setAside,
       analyzedAt: new Date().toISOString(),
     },
   };

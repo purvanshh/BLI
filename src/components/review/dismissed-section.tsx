@@ -22,6 +22,7 @@ function Row({ d, dates }: { d: Dismissed; dates: DepositionDates }) {
         <span className="font-mono text-[13px] text-ink-3">
           {cite(d, "A", dates)} / {cite(d, "B", dates)}
         </span>
+        {d.origin === "time-check" ? <span className="text-[13px] text-ink-3">Found by the time check</span> : null}
       </div>
       <div className="mt-1.5 grid gap-1 text-[15px] sm:grid-cols-2 sm:gap-4">
         <p className={clsx("font-serif text-ink-2", unverified && d.a.matchRatio < 0.9 && "line-through decoration-ink-4")}>“{d.a.quote}”</p>
@@ -41,13 +42,22 @@ export function DismissedSection({
   dates,
   open,
   onToggle,
+  setAside = 0,
 }: {
   dismissed: Dismissed[];
+  /** Unrelated or repeated pairs the rules did not list. */
+  setAside?: number;
   dates: DepositionDates;
   open: boolean;
   onToggle: (open: boolean) => void;
 }) {
-  if (dismissed.length === 0) return null;
+  const asideLine =
+    setAside > 0
+      ? `${setAside} more pair${setAside === 1 ? " was" : "s were"} set aside as unrelated or as the same answer repeated.`
+      : null;
+  if (dismissed.length === 0) {
+    return asideLine ? <p className="px-1 text-[13.5px] text-ink-3">{asideLine}</p> : null;
+  }
   const ruledOut = dismissed.filter((d) => d.reason !== "quote_not_found" && d.reason !== "invalid_pair");
   const rejected = dismissed.filter((d) => d.reason === "quote_not_found" || d.reason === "invalid_pair");
   return (
@@ -74,6 +84,7 @@ export function DismissedSection({
             </ul>
           </div>
         ) : null}
+        {asideLine ? <p className="border-t border-dismissed-rule px-4 py-2.5 text-[13.5px] text-ink-3">{asideLine}</p> : null}
         {rejected.length > 0 ? (
           <div className="border-t border-dismissed-rule">
             <h3 className="bg-dismissed-soft px-4 py-1.5 text-[13px] font-semibold text-dismissed">

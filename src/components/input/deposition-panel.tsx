@@ -19,6 +19,8 @@ export interface DepositionPanelProps {
   draft: DepositionDraft;
   parsed: ParsedTranscript;
   error: string | null;
+  /** Witness and date read from the transcript's own caption, if any. */
+  caption: { witness: string | null; date: string | null };
   onChange: (patch: Partial<DepositionDraft>) => void;
   /** Called with the text of an uploaded file so captions can be read. */
   onLoadText: (text: string) => void;
@@ -26,7 +28,11 @@ export interface DepositionPanelProps {
 
 const ACCEPT = ".txt,text/plain";
 
-export function DepositionPanel({ side, heading, draft, parsed, error, onChange, onLoadText }: DepositionPanelProps) {
+function differs(field: string, caption: string | null): boolean {
+  return Boolean(caption && field.trim() && field.trim().toLowerCase() !== caption.toLowerCase());
+}
+
+export function DepositionPanel({ side, heading, draft, parsed, error, caption, onChange, onLoadText }: DepositionPanelProps) {
   const id = useId();
   const fileRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
@@ -135,6 +141,25 @@ export function DepositionPanel({ side, heading, draft, parsed, error, onChange,
           />
         </div>
       </div>
+
+      {differs(draft.witness, caption.witness) || differs(draft.date, caption.date) ? (
+        <div role="note" className="mx-4 mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[5px] border border-inferential-rule bg-inferential-soft px-3 py-2 text-[13.5px] text-ink-2">
+          <span>
+            The transcript says{" "}
+            <b className="font-semibold text-ink">
+              {[caption.witness, caption.date].filter(Boolean).join(", ")}
+            </b>
+            . The transcript is used for the memo.
+          </span>
+          <button
+            type="button"
+            onClick={() => onChange({ witness: caption.witness ?? draft.witness, date: caption.date ?? draft.date })}
+            className="link-draw min-h-8 text-[13.5px] font-medium text-accent"
+          >
+            Use the transcript’s details
+          </button>
+        </div>
+      ) : null}
 
       <div className="flex flex-1 flex-col px-4 pt-3 pb-3">
         <Label htmlFor={`${id}-t`} hint={<span className={clsx("tabular-nums", over && "font-medium text-danger")}>{chars.toLocaleString()} / {MAX_TRANSCRIPT_CHARS.toLocaleString()}</span>}>

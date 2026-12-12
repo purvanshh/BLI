@@ -7,19 +7,24 @@
  * the model. The rules run in a fixed order; the first terminal rule wins.
  */
 import type { ContradictionType, DismissalReason, Features, Override, Topic } from "@/lib/domain/types";
-import { scopeMismatch, WEIGHTS } from "./score";
+import { denialAgainstAdmission, SCOPE_BRIDGE, scopeMismatch, WEIGHTS } from "./score";
 import { describeGap } from "./times";
 
 export const MIN_BRIDGE_CHARS = 12;
 
 export type Classification =
-  | { kind: "finding"; type: "direct" | "inferential"; overrides: Override[] }
+  | {
+      kind: "finding";
+      type: "direct" | "inferential";
+      overrides: Override[];
+      /** A bridge written by a rule, used when the model gave none for this type. */
+      ruleBridge: string | null;
+    }
   | { kind: "dismissed"; reason: DismissalReason; detail: string; overrides: Override[] };
 
 export const DISMISSAL_LABELS: Record<DismissalReason, string> = {
   within_tolerance: "Within time tolerance",
   compatible: "Compatible statements",
-  different_scope: "Different scope",
   no_bridge: "No bridging assumption",
   quote_not_found: "Quote not found in transcript",
   invalid_pair: "Not a cross-deposition pair",
@@ -66,30 +71,43 @@ export function classify(input: {
     }
   }
 
+  // Rule 2 - a denial met by a later admission is never "compatible".
+  // Dismiss only when both statements can be true with no extra
+  // assumption; a denial ("alone", "never", "don't know where that is")
+  // against an affirmative admission needs one, so it is an inferred
+  // conflict with that assumption written out.
+  let ruleBridge: string | null = null;
   if (type === "false_positive") {
-    const scoped = scopeMismatch(f);
+    const d = denialAgainstAdmission(f);
+    if (d.hit) {
+      ruleBridge = d.bridge;
+      set("inferential", "denial-vs-admission", d.reason);
+    }
+  }
+
+  if (type === "false_positive") {
     return {
       kind: "dismissed",
-      reason: scoped ? "different_scope" : "compatible",
-      detail: scoped
-        ? `The answers address different scopes (${f.scope.a} vs ${f.scope.b}); both can be true.`
-        : input.bridge.trim().length >= MIN_BRIDGE_CHARS
+      reason: "compatible",
+      detail:
+        input.bridge.trim().length >= MIN_BRIDGE_CHARS
           ? input.bridge.trim()
           : "The statements can both be true; no rule found a conflict.",
       overrides,
     };
   }
 
-  // Rule 2 - a direct pair across different place scopes needs a bridge.
+  // Rule 3 - a direct pair across different place scopes needs a bridge.
   if (type === "direct" && scopeMismatch(f)) {
     set(
       "inferential",
       "scope-shift",
       `Scope differs (${f.scope.a} vs ${f.scope.b}); conflict depends on an inference`,
     );
+    if (!hasBridge) ruleBridge = SCOPE_BRIDGE;
   }
 
-  // Rule 3 - an absolute answer set against a hedged answer to a
+  // Rule 4 - an absolute answer set against a hedged answer to a
   // different question is not self-evidently a contradiction.
   if (type === "direct" && !sameQuestion) {
     const hedgedB = f.hedges.b.length > 0 && f.absolutes.b.length === 0 && f.absolutes.a.length > 0;
@@ -103,8 +121,8 @@ export function classify(input: {
     }
   }
 
-  // Rule 4 - an inferential finding must state its bridge.
-  if (type === "inferential" && !hasBridge) {
+  // Rule 5 - an inferential finding must state its bridge.
+  if (type === "inferential" && !hasBridge && !ruleBridge) {
     set("false_positive", "missing-bridge", "Inferential conflict with no stated bridging assumption");
     return {
       kind: "dismissed",
@@ -114,5 +132,5 @@ export function classify(input: {
     };
   }
 
-  return { kind: "finding", type: type as "direct" | "inferential", overrides };
+  return { kind: "finding", type: type as "direct" | "inferential", overrides, ruleBridge };
 }

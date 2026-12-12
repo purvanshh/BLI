@@ -10,7 +10,7 @@ export async function GET() {
   await connection();
   const config = getConfig();
   return Response.json(
-    { mode: config.mode, model: config.mode === "live" ? config.model : null },
+    { mode: config.mode, provider: config.mode === "live" ? config.provider : null, model: config.mode === "live" ? config.model : null },
     { headers: { "Cache-Control": "no-store" } },
   );
 }

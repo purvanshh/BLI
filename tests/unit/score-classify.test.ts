@@ -12,6 +12,7 @@ function features(over: Partial<Features> = {}): Features {
     timeGapMinutes: null,
     toleranceMinutes: null,
     questionSimilarity: 0,
+    sharedTerms: 0,
     scope: { a: null, b: null },
     keyEntities: [],
     ...over,

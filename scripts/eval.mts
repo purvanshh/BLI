@@ -5,12 +5,12 @@
  * pushes the output through the same deterministic pipeline the app uses,
  * and prints precision and recall per type against the answer keys.
  *
- * Requires OPENAI_API_KEY (read from the environment or .env).
+ * Requires OPENAI_API_KEY or ANTHROPIC_API_KEY (read from the environment or .env).
  */
-import OpenAI from "openai";
 import { ALL_KEYS, type AnswerKey } from "../eval/answer-keys";
 import { runAnalysis } from "@/lib/analyze";
-import type { ReasoningEffort } from "@/lib/llm/detect";
+import { getConfig } from "@/lib/llm/env";
+import { createProvider } from "@/lib/llm/providers";
 import type { AnalysisResult, ContradictionType } from "@/lib/domain/types";
 
 try {
@@ -19,14 +19,12 @@ try {
   // No .env file - rely on the environment.
 }
 
-const apiKey = process.env.OPENAI_API_KEY?.trim();
-if (!apiKey) {
-  console.error("npm run eval needs OPENAI_API_KEY (in .env or the environment). The offline golden test runs with `npm test`.");
+const config = getConfig();
+if (config.mode !== "live") {
+  console.error("npm run eval needs OPENAI_API_KEY or ANTHROPIC_API_KEY (in .env or the environment). The offline golden test runs with `npm test`.");
   process.exit(1);
 }
-const model = process.env.OPENAI_MODEL?.trim() || "gpt-5.4-mini";
-const effort = (process.env.OPENAI_REASONING_EFFORT?.trim() as ReasoningEffort | undefined) || "medium";
-const client = new OpenAI({ apiKey });
+const provider = createProvider(config);
 
 type Triple = `${string}|${string}|${ContradictionType}`;
 const TYPES: ContradictionType[] = ["direct", "inferential", "false_positive"];
@@ -50,7 +48,7 @@ async function evalOne(key: AnswerKey) {
   const started = Date.now();
   const result = await runAnalysis(
     { a: key.a, b: key.b, keyEntities: key.keyEntities },
-    { mode: "live", options: { client, model, effort, timeoutMs: 180_000 } },
+    { mode: "live", options: { provider, timeoutMs: 180_000, samples: config.samples } },
   );
   const preds = predicted(result);
   const gold = key.items.map((i) => `${i.a}|${i.b}|${i.type}` as Triple);
@@ -93,7 +91,7 @@ async function evalOne(key: AnswerKey) {
   console.log(rows.sort().join("\n"));
 }
 
-console.log(`Model: ${model} · effort: ${effort}`);
+console.log(`Provider: ${config.provider} · model: ${config.model} · effort: ${config.effort ?? "model default"} · passes: ${config.samples}`);
 for (const key of ALL_KEYS) {
   try {
     await evalOne(key);

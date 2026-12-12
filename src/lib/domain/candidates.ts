@@ -37,3 +37,6 @@ export const DetectionSchema = z.object({
 });
 
 export type Candidate = z.infer<typeof CandidateSchema>;
+
+/** A candidate plus who proposed it: the model, or a deterministic check. */
+export type ProposedCandidate = Candidate & { origin?: "model" | "time-check" };
