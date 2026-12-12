@@ -7,7 +7,7 @@
  * the model. The rules run in a fixed order; the first terminal rule wins.
  */
 import type { ContradictionType, DismissalReason, Features, Override, Topic } from "@/lib/domain/types";
-import { denialAgainstAdmission, SCOPE_BRIDGE, scopeMismatch, WEIGHTS, type PairTexts } from "./score";
+import { denialAgainstAdmission, denialSide, SCOPE_BRIDGE, scopeMismatch, WEIGHTS, type PairTexts } from "./score";
 import { describeGap } from "./times";
 import { topicWords } from "./features";
 
@@ -144,10 +144,32 @@ export function classify(input: {
     }
   }
 
+  // Rule 4a - across different questions, a denial against an admission
+  // whose quote never names the denied thing ("No, I was not" inside the
+  // hospital / "signed it at the nurses' station") is linked only by an
+  // assumption, so it is inferred, with that assumption written out.
+  if (type === "direct" && !sameQuestion && !f.polarityFlip && input.texts) {
+    const deny = denialSide(f);
+    if (deny) {
+      const t = input.texts;
+      const q = { a: t.quoteA, b: t.quoteB };
+      const qq = { a: t.questionA, b: t.questionB };
+      const admit = deny === "a" ? "b" : "a";
+      const namesIt = topicWords(q[deny]).some((w) => topicWords(q[admit]).includes(w));
+      if (!namesIt) {
+        set("inferential", "cross-question-inference", "Different questions; the admission does not name what was denied");
+        const clean = (x: string) => x.trim().replace(/[.!]+$/, "");
+        ruleBridge = `If “${clean(q[admit])}” is true, the answer to “${qq[deny].trim()}” cannot have been “${clean(q[deny])}”.`;
+      }
+    }
+  }
+
   // Rule 4b - asked the same question, a denial met by an admission that
   // touches it ("Did you leave the depot?" "No, never" / "Yes, I walked to
   // the corner store") needs no assumption: it is direct.
-  if (type === "inferential" && (sameQuestion || f.polarityFlip) && input.texts) {
+  // A scope shift (the warehouse vs that part of town) always needs its
+  // assumption, so it is never made direct here.
+  if (type === "inferential" && (sameQuestion || f.polarityFlip) && !scopeMismatch(f) && input.texts) {
     const d = denialAgainstAdmission(f, input.texts);
     if (d.hit && d.kind !== "scope") {
       set("direct", "same-question-denial", "Same question answered with a denial, then an admission");

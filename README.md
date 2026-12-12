@@ -28,7 +28,7 @@ npm run dev        # http://localhost:3000
 
 | Command | What it does |
 | --- | --- |
-| `npm test` | 140 unit, golden, regression, adversarial, security and API tests (offline, no key) |
+| `npm test` | 148 unit, golden, regression, adversarial, security and API tests (offline, no key) |
 | `npm run check` | Typecheck + lint + tests |
 | `npm run eval` | Live model on the sample + 2 synthetic cases; precision/recall per type (needs a key) |
 | `npm run record-demo` | Re-record the demo fixture from the live model (needs a key) |
@@ -116,6 +116,7 @@ tests/                       Vitest suites
      - **Related answers:** the questions overlap, the answers share topical words, or both are about a place.
 
      The promoted card gets a rule-written explanation and a bridge that quotes both answers. The model's opposite reading is kept in the override note, so a card never argues with its own label. A plain denial against a same-scope admission ("no key of my own" vs "borrowed a key") is left to the model.
+   - **Different questions, denial vs an admission that never names the denied thing → inferred**, with a bridge that cites both answers and the denial's question. For example, "No, I was not" (inside the hospital) vs "I signed it at the nurses' station", or "no signing authority" vs "approved it myself using my token". Generic incident words ("the impact") do not count as naming it.
    - **Same question, denial then admission → direct.** This includes the same yes/no question in different words, answered "No" then "Yes" ("Did you leave the depot?" / "Did you step away from the depot?").
    - "Direct" across different place scopes → **inferred** (the scope mismatch also costs 10 points).
    - "Direct" with an absolute against a hedged answer to a different question → **inferred**.
@@ -124,7 +125,7 @@ tests/                       Vitest suites
    - **One contradiction, one card.** Findings on the same topic that quote the same claim are clustered. For example, "didn't stop anywhere" and "drove straight home" both against "stopped at the gas station" become one card with "Also supported by". The lead is the pair that answers the same question. Header counts are cards, not raw pairs.
    - **Supporting evidence must stand on its own.** A pair is attached under a finding only if it conflicts by itself:
      - it answers the same question;
-     - it passes a specific denial check (a person for "alone", a place for "anywhere" or "straight", a scope shift);
+     - it passes a specific denial check: a person for "alone", a place for "anywhere" or "straight", a proper name the denial was about ("Have you been to Detroit?" "No, not once" vs "drove to Detroit"), or a scope shift;
      - or its other quote restates the lead's claim.
 
      "Never met her or spoken to her" vs "I left them on her desk" shares a quote with a real finding but conflicts with nothing. It is never shown as evidence; it is listed as "Does not conflict on its own".
@@ -152,7 +153,7 @@ tests/                       Vitest suites
 
 Bands: 75+ Strong, 50–74 Moderate, under 50 Weak. The score never reaches 100. **Severity is a separate axis:**
 - **High:** touches a key entity, or concerns whereabouts on the date in question.
-- **Medium:** timing, access to a location, or contact with third parties.
+- **Medium:** timing, access to a location, or involving another person.
 - **Low:** everything else.
 
 "Whereabouts on the date in question" needs both:
@@ -195,6 +196,22 @@ Where a label is genuinely arguable, the key accepts a set: stick shift, the man
 | false positive | 92% | 100% | 12 / 13 / 12 |
 
 Must-not-appear violations: 1. Okafor's reworded repeat ("Once, for a birthday party" vs "Just the one time, for his birthday") is listed as a compatible pair. The sample's "never met" vs "not face to face" false positive is proposed by a fast pass in about half the runs, so false-positive recall varies between runs.
+
+**Five reviewer datasets** (`eval/reviewer-datasets.ts`): hospital, finance, car crash, a negative control, and entangled facts.
+
+- **Run blind first:** transcripts in, output recorded, and only then compared with the ground truth.
+- **What the blind runs got wrong:**
+  - three cross-question pairs came back direct where linking them takes an assumption;
+  - a genuine supporting pair ("Detroit … not once") was set aside;
+  - "6:40" vs "Around 6:30" was set aside as a repeated answer.
+- **After the fixes,** two further live runs got every STRICT item right on all five:
+  - headers parsed;
+  - direct and inferred findings correct;
+  - the expected dismissals present;
+  - one-deposition facts (licence, degree, glasses, daughter) absent;
+  - no finding on the negative control, which shows the "No contradictions found" state;
+  - the Detroit pair attached as genuine evidence;
+  - nothing hidden.
 
 **On the Tomas Reyes case**, five live runs each showed:
 - depot and Helen as direct and High, with the depot card led by the same-question pair;
@@ -288,6 +305,11 @@ The rate limiter keeps its state in memory, which is correct for the single-cont
   - no Dana in the Dismissed list;
   - every candidate accounted for;
   - a promoted card never keeping the model's "does not conflict" explanation.
+- **Fourth golden test** (`tests/regression-datasets.test.ts`). It replays the blind-run failures on the five reviewer datasets and asserts:
+  - the cross-question denials are inferred, and the same-question ones stay direct and High;
+  - the Detroit pair is attached as supporting evidence;
+  - 6:40 vs 6:30 is a time-tolerance dismissal;
+  - the negative control produces no finding.
 - **Third golden test** (`tests/regression-reyes.test.ts`). It replays a reviewer's live run on the Tomas Reyes case, which had two non-conflicting pairs attached as evidence, a false "whereabouts" reason and a hidden dismissal. It asserts:
   - depot and Helen are direct and High; the office pair is a finding, with lower confidence, and the reason "Concerns access to a location";
   - neither bad pair is attached as evidence, and both are listed as set aside;

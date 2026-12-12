@@ -55,7 +55,8 @@ export function detectScope(text: string): string | null {
 export const GENERIC = new Set(
   `know knew known don't didn't doesn't isn't wasn't can't couldn't won't think thought remember recall mean
   said say says really just like sure maybe around about time went go going came come back got get getting
-  told tell asked ask yes yeah okay well even still also much many thing things something anything`.split(/\s+/),
+  told tell asked ask yes yeah okay well even still also much many thing things something anything
+  impact crash accident incident event`.split(/\s+/),
 );
 
 const opensYes = (a: string) => /^\s*(?:yes|yeah|yep|i did|i have)\b/i.test(a);
@@ -197,6 +198,11 @@ const PLACE_NOUNS = new Set(
   garage market mall hotel motel hospital bank church school club gym apartment unit room area town city
   place pharmacy`.split(/\s+/),
 );
+
+/** Proper names (people, places, firms) in a passage: "Detroit", "Helen Brandt". */
+export function properNames(text: string): string[] {
+  return namesIn(text).map((n) => n.toLowerCase());
+}
 
 /** The admission names or describes a person ("my neighbor", "Tom", "the defendant"). */
 export function mentionsPerson(text: string): boolean {

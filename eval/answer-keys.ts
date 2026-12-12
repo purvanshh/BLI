@@ -14,6 +14,8 @@ export interface KeyItem {
   type: ContradictionType;
   /** Where the label is arguable, the other types that also count as right. */
   alsoAccept?: ContradictionType[];
+  /** Either outcome is acceptable: neither a miss if absent nor an extra if present. */
+  optional?: boolean;
   severity?: Severity;
   bands?: ConfidenceBand[];
   note: string;
@@ -153,7 +155,7 @@ export const OKAFOR_KEY: AnswerKey = {
   keyEntities: "Riverside Diner",
   items: [
     { a: "A-Q2", b: "B-Q2", type: "false_positive", note: "Left around 11 vs maybe 10:50: within tolerance" },
-    { a: "A-Q3", b: "B-Q3", type: "direct", note: "Saw no one he knew vs defendant stopped by the table" },
+    { a: "A-Q3", b: "B-Q3", type: "direct", alsoAccept: ["inferential"], note: "Saw no one he knew vs defendant stopped by the table (inferred is defensible: it assumes he knew the defendant)" },
     { a: "A-Q4", b: "B-Q4", type: "direct", note: "One beer vs a couple, maybe three" },
   ],
   notFindings: [

@@ -20,7 +20,7 @@ import type {
 } from "@/lib/domain/types";
 import { MATCH_THRESHOLD } from "./verify";
 import { describeGap, extractTimes } from "./times";
-import { mentionsPerson, mentionsPlace, topicWords } from "./features";
+import { mentionsPerson, mentionsPlace, properNames, topicWords } from "./features";
 
 export const WEIGHTS = {
   base: { direct: 60, inferential: 45 },
@@ -79,6 +79,14 @@ export function isRelated(f: Features): boolean {
   return f.questionSimilarity >= RELATED_QUESTIONS || f.sharedTerms >= 2 || Boolean(f.scope.a && f.scope.b);
 }
 
+/** Which side, if any, is a denial (negated, or an exclusionary absolute) met by an affirmative other side. */
+export function denialSide(f: Features): "a" | "b" | null {
+  const denies = (x: "a" | "b") => f.negated[x] || f.absolutes[x].some((t) => EXCLUSIVE.has(t));
+  if (denies("a") && isAffirmative(f, "b")) return "a";
+  if (denies("b") && isAffirmative(f, "a")) return "b";
+  return null;
+}
+
 export const SCOPE_BRIDGE =
   "Someone who has been in the surrounding area would know roughly where the place itself is.";
 
@@ -124,7 +132,7 @@ export function denialAgainstAdmission(
   t?: PairTexts,
   /** Skip the relatedness test: the caller already knows the answers are linked (a shared quote). */
   opts: { related?: boolean } = {},
-): { hit: boolean; kind: "person" | "place" | "shared" | "scope" | null; reason: string; bridge: string; explanation: string } {
+): { hit: boolean; kind: "person" | "place" | "named" | "shared" | "scope" | null; reason: string; bridge: string; explanation: string } {
   const miss = { hit: false, kind: null, reason: "", bridge: "", explanation: "" };
   if (!t || !(opts.related || isRelated(f))) return miss;
   const quote = { a: t.quoteA, b: t.quoteB };
@@ -137,12 +145,20 @@ export function denialAgainstAdmission(
     const earlier = deny === "a";
     const said = `${earlier ? "Earlier" : "Later"} the witness said “${short(quote[deny])}”; ${earlier ? "later" : "earlier"}, “${short(quote[admit])}”.`;
     const admitted = `${quote[admit]} ${question[admit]}`;
-    const denied = topicWords(quote[deny]);
+    // A bare denial ("No, not once.") borrows its subject from the question.
+    const bare = topicWords(quote[deny]).length === 0;
+    const denied = topicWords(bare ? `${quote[deny]} ${question[deny]}` : quote[deny]);
+    // The admission names the very person, place or firm the denial was
+    // about ("Have you been to Detroit?" / "drove to Detroit"): a specific link.
+    const deniedNames = properNames(bare ? `${quote[deny]} ${question[deny]}` : quote[deny]);
+    const named = deniedNames.some((n) => properNames(quote[admit]).includes(n));
     const sharesDenied = denied.some((w) => topicWords(admitted).includes(w));
 
     const term = f.absolutes[deny].find((x) => EXCLUSIVE.has(x));
     if (term) {
-      const kind = PERSON_DENIALS.has(term)
+      const kind = named
+        ? "named"
+        : PERSON_DENIALS.has(term)
         ? mentionsPerson(quote[admit])
           ? "person"
           : null
@@ -327,7 +343,7 @@ export function scoreSeverity(input: {
     return { severity: "medium", reason: "Concerns access to a location" };
   }
   if (topic === "people") {
-    return { severity: "medium", reason: "Concerns contact with third parties" };
+    return { severity: "medium", reason: "Involves another person" };
   }
   return { severity: "low", reason: "No key entity, whereabouts, timing or third-party contact" };
 }

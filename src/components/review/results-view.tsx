@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { depositionLabel } from "@/lib/domain/labels";
 import type { AnalysisResult, Finding, Severity } from "@/lib/domain/types";
-import { auditDismissals, buildMemo } from "@/lib/memo";
+import { accountingLine, auditDismissals, buildMemo } from "@/lib/memo";
 import { DismissedSection } from "./dismissed-section";
 import { FindingCard } from "./finding-card";
 import { TYPE_STYLES } from "./labels";
@@ -400,9 +400,8 @@ export function ResultsView({
               <FileSearch aria-hidden className="mx-auto size-7 text-ink-4" strokeWidth={1.5} />
               <h2 className="mt-3 font-serif text-[19px] font-semibold text-ink">No contradictions found</h2>
               <p className="mx-auto mt-1.5 max-w-sm text-[13.5px] leading-relaxed text-ink-2">
-                {result.meta.candidates} candidate pair{result.meta.candidates === 1 ? " was" : "s were"} reviewed.{" "}
-                {result.dismissed.length > 0
-                  ? `All ${result.dismissed.length} were dismissed by the rules; the reasons are listed below.`
+                {result.meta.accounting
+                  ? `${accountingLine(result.meta.accounting)} Every judged pair is listed below with its reason.`
                   : "None of the answers conflict between the two sessions."}
               </p>
             </div>

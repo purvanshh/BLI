@@ -8,6 +8,7 @@
  * Requires OPENAI_API_KEY or ANTHROPIC_API_KEY (read from the environment or .env).
  */
 import { ALL_KEYS, type AnswerKey } from "../eval/answer-keys";
+import { REVIEWER_DATASETS } from "../eval/reviewer-datasets";
 import { runAnalysis } from "@/lib/analyze";
 import { groupDismissals } from "@/lib/memo";
 import { getConfig } from "@/lib/llm/env";
@@ -55,7 +56,8 @@ async function evalOne(key: AnswerKey) {
     { mode: "live", options: { provider, timeoutMs: 180_000, samples: config.samples } },
   );
   const preds = predicted(result);
-  const gold = key.items.map((i) => `${i.a}|${i.b}|${i.type}` as Triple);
+  const gold = key.items.filter((i) => !i.optional).map((i) => `${i.a}|${i.b}|${i.type}` as Triple);
+  const optional = new Set(key.items.filter((i) => i.optional).map((i) => `${i.a}|${i.b}`));
   const remaining = [...gold];
   const rows: string[] = [];
 
@@ -67,6 +69,10 @@ async function evalOne(key: AnswerKey) {
     return !!item && item.a === pa && item.b === pb && (item.alsoAccept ?? []).includes(pt as ContradictionType);
   };
   for (const p of new Set(preds)) {
+    if (optional.has(p.split("|").slice(0, 2).join("|"))) {
+      rows.push(`  ok    ${p} (optional)`);
+      continue;
+    }
     const type = p.split("|")[2] as ContradictionType;
     totals[type].pred++;
     let idx = remaining.indexOf(p);
@@ -111,7 +117,7 @@ async function evalOne(key: AnswerKey) {
 }
 
 console.log(`Provider: ${config.provider} · model: ${config.model} · effort: ${config.effort ?? "model default"} · passes: ${config.samples}`);
-for (const key of ALL_KEYS) {
+for (const key of [...ALL_KEYS, ...REVIEWER_DATASETS]) {
   try {
     await evalOne(key);
   } catch (err) {

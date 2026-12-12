@@ -141,7 +141,12 @@ export function evaluateCandidates(input: EvaluateInput, candidates: ProposedCan
       // got a different-looking answer. Pairs across different questions,
       // or the same answer given twice, are counted rather than listed so
       // they do not bury the real false positives.
-      const restated = matchQuote(va.citation.quote, vb.citation.quote).ratio >= 0.8;
+      // A repeat says the same thing, numbers included: "6:40 in the
+      // morning" vs "Around 6:30 in the morning" is a time pair, not a repeat.
+      const numbers = (x: string) => (x.match(/\d+(?::\d+)?/g) ?? []).join(",");
+      const restated =
+        matchQuote(va.citation.quote, vb.citation.quote).ratio >= 0.8 &&
+        numbers(va.citation.quote) === numbers(vb.citation.quote);
       const sameQuestion = features.questionSimilarity >= WEIGHTS.sameQuestionThreshold;
       // Time pairs too: "home around 9:30" and "left a bit after 9" answer
       // different questions about different events, so their closeness
@@ -217,12 +222,8 @@ export function evaluateCandidates(input: EvaluateInput, candidates: ProposedCan
       factors: conf.factors,
       a: va.citation,
       b: vb.citation,
-      bridge:
-        cls.type === "inferential"
-          ? cls.ruleBridge && (cls.overrides.some((o) => o.rule === "denial-vs-admission") || !c.bridge.trim())
-            ? cls.ruleBridge
-            : c.bridge.trim()
-          : null,
+      // A rule that changed the type writes the bridge; otherwise the model's.
+      bridge: cls.type === "inferential" ? (cls.ruleBridge ?? c.bridge.trim()) : null,
       // When a rule overruled the model, the card explains the rule's view
       // and the override note keeps the model's, so the card never argues
       // with its own label.
