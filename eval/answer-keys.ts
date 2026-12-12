@@ -239,4 +239,72 @@ export const MARSH_KEY: AnswerKey = {
   notFindings: [{ a: "A-Q9", note: "The sister Dana: only in Deposition A" }],
 };
 
-export const ALL_KEYS = [SAMPLE_KEY, DELGADO_KEY, OKAFOR_KEY, MARSH_KEY];
+const REYES_A = `Deposition of Tomas Reyes, April 3, 2024
+
+Q: Where were you on the afternoon of March 8th?
+A: I was at the depot from 1 until about 5, working the loading dock.
+
+Q: Did you leave the depot at any point?
+A: No, I never left the depot that afternoon.
+
+Q: How much cash was in the register drawer when you counted it?
+A: Exactly $400.
+
+Q: Do you know Helen Brandt?
+A: No, I've never met her or spoken to her.
+
+Q: Have you ever been inside the manager's office?
+A: No, never. I've never set foot in there.
+
+Q: How many deliveries did you handle that day?
+A: About ten.
+
+Q: What time did the white van leave?
+A: Around 4:30.
+
+Q: Do you have children?
+A: Two sons.
+`;
+
+const REYES_B = `Deposition of Tomas Reyes, September 17, 2024
+
+Q: Describe your afternoon of March 8th.
+A: I got to the depot around quarter past one and worked the dock until roughly five.
+
+Q: Did you step away from the depot?
+A: Yes, I walked to the corner store for water, maybe fifteen minutes.
+
+Q: How much cash was in the drawer?
+A: I counted four hundred dollars.
+
+Q: What is your connection to Helen Brandt?
+A: She is the regional manager. I spoke to her at the holiday party and on the phone twice.
+
+Q: How did the weekly delivery slips get to the manager?
+A: I left them on her desk every Friday.
+
+Q: How many deliveries did you handle?
+A: Nine or ten, I didn't keep count.
+
+Q: When did the white van leave?
+A: Just before 4:45, I think.
+`;
+
+export const REYES_KEY: AnswerKey = {
+  name: "Reviewer case 2 (Tomas Reyes)",
+  a: { witness: "", date: "", text: REYES_A },
+  b: { witness: "", date: "", text: REYES_B },
+  keyEntities: "Helen Brandt, Ashford Logistics",
+  items: [
+    { a: "A-Q2", b: "B-Q2", type: "direct", note: "Never left the depot vs walked to the corner store" },
+    { a: "A-Q4", b: "B-Q4", type: "direct", note: "Never met or spoke to Helen vs spoke to her" },
+    { a: "A-Q5", b: "B-Q5", type: "inferential", alsoAccept: ["direct"], note: "Never set foot in the office vs left slips on her desk" },
+    { a: "A-Q1", b: "B-Q1", type: "false_positive", note: "1 to 5 vs quarter past one to roughly five" },
+    { a: "A-Q3", b: "B-Q3", type: "false_positive", note: "$400 vs four hundred dollars" },
+    { a: "A-Q6", b: "B-Q6", type: "false_positive", note: "About ten vs nine or ten" },
+    { a: "A-Q7", b: "B-Q7", type: "false_positive", note: "Around 4:30 vs just before 4:45" },
+  ],
+  notFindings: [{ a: "A-Q8", note: "The sons: only in Deposition A" }],
+};
+
+export const ALL_KEYS = [SAMPLE_KEY, DELGADO_KEY, OKAFOR_KEY, MARSH_KEY, REYES_KEY];

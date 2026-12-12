@@ -4,7 +4,7 @@ import { clsx } from "clsx";
 import { ChevronRight } from "lucide-react";
 import { citationLabel } from "@/lib/domain/labels";
 import type { Accounting, Dismissed } from "@/lib/domain/types";
-import { accountingLine } from "@/lib/memo";
+import { accountingLine, groupDismissals } from "@/lib/memo";
 import { DismissedLabel } from "./labels";
 import type { DepositionDates } from "./finding-card";
 
@@ -62,8 +62,7 @@ export function DismissedSection({
   if (dismissed.length === 0) {
     return asideLine ? <p className="px-1 text-[13.5px] text-ink-3">{asideLine}</p> : null;
   }
-  const ruledOut = dismissed.filter((d) => d.reason !== "quote_not_found" && d.reason !== "invalid_pair");
-  const rejected = dismissed.filter((d) => d.reason === "quote_not_found" || d.reason === "invalid_pair");
+  const { audit: ruledOut, setAside: asideRows, rejected } = groupDismissals(dismissed);
   return (
     <details
       open={open}
@@ -88,7 +87,18 @@ export function DismissedSection({
             </ul>
           </div>
         ) : null}
-        {asideLine ? <p className="border-t border-dismissed-rule px-4 py-2.5 text-[13.5px] text-ink-3">{asideLine}</p> : null}
+        {asideRows.length > 0 ? (
+          <div className="border-t border-dismissed-rule">
+            <h3 className="bg-dismissed-soft px-4 py-1.5 text-[13px] font-semibold text-dismissed">
+              Set aside: different questions, repeated answers, or not a conflict on their own ({asideRows.length})
+            </h3>
+            <ul>
+              {asideRows.map((d) => (
+                <Row key={d.id} d={d} dates={dates} />
+              ))}
+            </ul>
+          </div>
+        ) : null}
         {rejected.length > 0 ? (
           <div className="border-t border-dismissed-rule">
             <h3 className="bg-dismissed-soft px-4 py-1.5 text-[13px] font-semibold text-dismissed">
@@ -101,6 +111,7 @@ export function DismissedSection({
             </ul>
           </div>
         ) : null}
+        {asideLine ? <p className="border-t border-dismissed-rule px-4 py-2.5 text-[13.5px] text-ink-3">{asideLine}</p> : null}
       </div>
     </details>
   );

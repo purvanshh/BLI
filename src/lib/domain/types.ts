@@ -71,7 +71,11 @@ export type DismissalReason =
   | "compatible"
   | "no_bridge"
   | "quote_not_found"
-  | "invalid_pair";
+  | "invalid_pair"
+  // Set aside: judged, listed separately so the audit list stays readable.
+  | "different_questions"
+  | "repeated"
+  | "weak_support";
 
 export interface ScoreFactor {
   /** Single-letter code from the scoring model: B, Q, A, S, T, H, P. */
@@ -111,6 +115,12 @@ export interface Features {
   questionSimilarity: number;
   /** Content words the two full Q/A pairs share (relatedness beyond the questions). */
   sharedTerms: number;
+  /**
+   * The same yes/no question answered both ways: the questions share a
+   * topic word and one answer opens "No", the other "Yes" ("Did you leave
+   * the depot?" / "Did you step away from the depot?").
+   */
+  polarityFlip: boolean;
   scope: { a: string | null; b: string | null };
   keyEntities: string[];
 }
@@ -199,6 +209,12 @@ export interface Accounting {
   setAside: number;
   /** Proposals beyond the per-analysis cap. */
   overCap: number;
+  /**
+   * Pairings the model called compatible between answers that share
+   * nothing: no question overlap, no topical word, not both places. Not
+   * judged, so not listed ("One sister, Dana" vs "my brother's pickup").
+   */
+  unrelated: number;
 }
 
 export interface AnalysisMeta {

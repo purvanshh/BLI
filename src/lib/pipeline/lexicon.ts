@@ -48,6 +48,8 @@ export const ABSOLUTES = [
   "anybody",
   "anywhere",
   "nowhere",
+  // "drove straight home": no stops on the way.
+  "straight",
   "nothing",
   "always",
   "none",

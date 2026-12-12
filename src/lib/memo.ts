@@ -3,7 +3,23 @@
  * into an email or a brief; every quote carries its citation.
  */
 import { citationLabel, depositionLabel } from "@/lib/domain/labels";
-import type { Accounting, AnalysisResult, Finding } from "@/lib/domain/types";
+import type { Accounting, AnalysisResult, Dismissed, Finding } from "@/lib/domain/types";
+
+const SET_ASIDE = new Set<Dismissed["reason"]>(["different_questions", "repeated", "weak_support"]);
+const REJECTED = new Set<Dismissed["reason"]>(["quote_not_found", "invalid_pair"]);
+
+/** The dismissals a lawyer audits: judged false positives, not set-aside or rejected pairs. */
+export function auditDismissals(result: Pick<AnalysisResult, "dismissed">): Dismissed[] {
+  return result.dismissed.filter((d) => !SET_ASIDE.has(d.reason) && !REJECTED.has(d.reason));
+}
+
+export function groupDismissals(dismissed: Dismissed[]) {
+  return {
+    audit: dismissed.filter((d) => !SET_ASIDE.has(d.reason) && !REJECTED.has(d.reason)),
+    setAside: dismissed.filter((d) => SET_ASIDE.has(d.reason)),
+    rejected: dismissed.filter((d) => REJECTED.has(d.reason)),
+  };
+}
 
 export interface MemoContext {
   witness: string;
@@ -39,7 +55,7 @@ export function buildMemo(result: AnalysisResult, ctx: MemoContext, findings: Fi
   lines.push(`Comparing the deposition of ${labelA} with the deposition of ${labelB}.`);
   lines.push("");
   lines.push(
-    `**Summary:** ${direct} direct contradiction${direct === 1 ? "" : "s"}, ${inferred} inferred conflict${inferred === 1 ? "" : "s"}, ${result.dismissed.length} candidate${result.dismissed.length === 1 ? "" : "s"} dismissed.`,
+    `**Summary:** ${direct} direct contradiction${direct === 1 ? "" : "s"}, ${inferred} inferred conflict${inferred === 1 ? "" : "s"}, ${auditDismissals(result).length} candidate${auditDismissals(result).length === 1 ? "" : "s"} dismissed.`,
   );
   if (result.case.notes.length > 0) {
     lines.push("");
@@ -116,8 +132,9 @@ export function accountingLine(a: Accounting): string {
     plural(a.findings, "finding", "findings"),
     a.supporting ? `${a.supporting} folded into a finding as supporting evidence` : null,
     plural(a.dismissed, "dismissed", "dismissed"),
-    a.setAside ? `${a.setAside} compatible across different questions or repeated, not listed` : null,
+    a.setAside ? `${a.setAside} set aside (listed under Dismissed)` : null,
     a.duplicates ? `${plural(a.duplicates, "duplicate", "duplicates")} merged` : null,
+    a.unrelated ? `${a.unrelated} pairing${a.unrelated === 1 ? "" : "s"} of unrelated answers ignored` : null,
     a.overCap ? `${a.overCap} over the cap, ignored` : null,
   ].filter(Boolean);
   return `${plural(a.candidates, "candidate", "candidates")}: ${parts.join(", ")}.`;

@@ -14,7 +14,7 @@ import { runAnalysis } from "@/lib/analyze";
 import type { Candidate } from "@/lib/domain/candidates";
 import type { AnalysisResult } from "@/lib/domain/types";
 import type { LlmProvider } from "@/lib/llm/provider";
-import { buildMemo } from "@/lib/memo";
+import { accountingLine, buildMemo, groupDismissals } from "@/lib/memo";
 
 const replay = (candidates: Candidate[]): LlmProvider => ({
   name: "openai",
@@ -109,8 +109,13 @@ describe("Elena Marsh, replayed", async () => {
     expect(all.some((x) => pair(x) === "A-Q2/B-Q3")).toBe(false);
   });
 
-  it("dismisses exactly the three expected pairs", () => {
-    expect(r.dismissed.map(pair).sort()).toEqual(["A-Q1/B-Q1", "A-Q3/B-Q3", "A-Q4/B-Q4"]);
+  it("dismisses exactly the three expected pairs, and lists the rest as set aside", () => {
+    const g = groupDismissals(r.dismissed);
+    expect(g.audit.map(pair).sort()).toEqual(["A-Q1/B-Q1", "A-Q3/B-Q3", "A-Q4/B-Q4"]);
+    // Nothing judged is hidden: the footer has no "not listed" count.
+    expect(accountingLine(r.meta.accounting)).not.toMatch(/not listed/);
+    // The bogus pair is visible as set aside, never as a finding.
+    expect(g.setAside.map(pair)).toContain("A-Q2/B-Q3");
   });
 
   it("never lists Dana as a dismissed pair", () => {
@@ -122,7 +127,7 @@ describe("Elena Marsh, replayed", async () => {
 
   it("accounts for every candidate", () => {
     const a = r.meta.accounting;
-    expect(a.findings + a.supporting + a.duplicates + a.dismissed + a.setAside + a.overCap).toBe(a.candidates);
+    expect(a.findings + a.supporting + a.duplicates + a.dismissed + a.setAside + a.overCap + a.unrelated).toBe(a.candidates);
     expect(a.candidates).toBe(r.meta.candidates);
   });
 
@@ -130,6 +135,10 @@ describe("Elena Marsh, replayed", async () => {
     const sev = (p: string) => r.findings.find((f) => pair(f) === p)?.severity;
     expect(sev("A-Q2/B-Q2")).toBe("high");
     expect(sev("A-Q5/B-Q5")).toBe("high");
+  });
+
+  it("does not call the phone finding whereabouts: the place words are only in a question", () => {
+    expect(r.findings.find((f) => pair(f) === "A-Q7/B-Q7")?.severityReason).not.toMatch(/whereabouts on the date/);
   });
 
   it("hedges more in the later deposition", () => {

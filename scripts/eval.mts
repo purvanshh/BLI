@@ -9,6 +9,7 @@
  */
 import { ALL_KEYS, type AnswerKey } from "../eval/answer-keys";
 import { runAnalysis } from "@/lib/analyze";
+import { groupDismissals } from "@/lib/memo";
 import { getConfig } from "@/lib/llm/env";
 import { createProvider } from "@/lib/llm/providers";
 import type { AnalysisResult, ContradictionType } from "@/lib/domain/types";
@@ -29,12 +30,15 @@ const provider = createProvider(config);
 type Triple = `${string}|${string}|${ContradictionType}`;
 const TYPES: ContradictionType[] = ["direct", "inferential", "false_positive"];
 
+/**
+ * What the tool claims: findings, and the false positives it lists for
+ * audit. Set-aside rows (different questions, repeated answers, pairs that
+ * do not conflict on their own) are listed too, but they are not claimed
+ * as judged false positives, so they are not scored as predictions.
+ */
 function predicted(result: AnalysisResult): Triple[] {
   const out: Triple[] = result.findings.map((f) => `${f.a.qaId}|${f.b.qaId}|${f.type}` as Triple);
-  for (const d of result.dismissed) {
-    if (d.reason === "quote_not_found" || d.reason === "invalid_pair") continue;
-    out.push(`${d.a.qaId}|${d.b.qaId}|false_positive`);
-  }
+  for (const d of groupDismissals(result.dismissed).audit) out.push(`${d.a.qaId}|${d.b.qaId}|false_positive`);
   return out;
 }
 
@@ -87,10 +91,8 @@ async function evalOne(key: AnswerKey) {
   for (const g of gold) totals[g.split("|")[2] as ContradictionType].gold++;
   for (const m of remaining) rows.push(`  miss  ${m}`);
 
-  const surfaced = [
-    ...result.findings,
-    ...result.dismissed.filter((d) => d.reason !== "quote_not_found" && d.reason !== "invalid_pair"),
-  ];
+  const surfaced = [...result.findings, ...groupDismissals(result.dismissed).audit];
+  const setAside = groupDismissals(result.dismissed).setAside.length;
   for (const nf of key.notFindings) {
     const hit = surfaced.some(
       (x) =>
@@ -104,7 +106,7 @@ async function evalOne(key: AnswerKey) {
     }
   }
 
-  console.log(`\n${key.name}  (${((Date.now() - started) / 1000).toFixed(1)}s, ${result.meta.candidates} candidates, ${result.meta.llmAttempts} attempt(s))`);
+  console.log(`\n${key.name}  (${((Date.now() - started) / 1000).toFixed(1)}s, ${result.meta.candidates} candidates, ${setAside} set aside, ${result.meta.llmAttempts} attempt(s))`);
   console.log(rows.sort().join("\n"));
 }
 

@@ -299,15 +299,17 @@ describe("duplicate findings", () => {
 });
 
 describe("set-aside pairs", () => {
-  it("does not list a repeated answer or an unrelated pair as a false positive", () => {
+  it("sets aside a repeated answer and ignores an unrelated pairing", () => {
     const ta = parseTranscript("Q: Where were you at 9pm?\nA: At the Riverside Diner with my brother.\n\nQ: Did you drink?\nA: I had one beer with dinner.", "A");
     const tb = parseTranscript("Q: Where were you at 9pm?\nA: I was at the Riverside Diner with my brother, Paul.\n\nQ: How did you get home?\nA: My brother drove.", "B");
     const out = evaluateCandidates({ a: ta, b: tb, keyEntities: "" }, [
       cand({ qa_id_1: "A-Q1", qa_id_2: "B-Q1", quote_1: "At the Riverside Diner with my brother.", quote_2: "I was at the Riverside Diner with my brother, Paul.", proposed_type: "false_positive", topic: "location", bridge: "Same answer both times." }),
       cand({ qa_id_1: "A-Q2", qa_id_2: "B-Q2", quote_1: "I had one beer with dinner.", quote_2: "My brother drove.", proposed_type: "false_positive", topic: "other", bridge: "Unrelated answers." }),
     ]);
-    expect(out.dismissed).toHaveLength(0);
-    expect(out.setAside).toBe(2);
+    // The repeated answer is judged and listed as set aside; the unrelated
+    // pairing is not judged at all, only counted.
+    expect(out.dismissed.map((d) => `${d.a.qaId}/${d.b.qaId}:${d.reason}`)).toEqual(["A-Q1/B-Q1:repeated"]);
+    expect(out.accounting.unrelated).toBe(1);
   });
 
   it("still lists a related compatible pair (met in person)", () => {
@@ -337,7 +339,21 @@ describe("time pairs across different questions", () => {
       cand({ qa_id_1: "A-Q1", qa_id_2: "B-Q1", quote_1: "We left around 11.", quote_2: "We left a little before 11, maybe 10:50.", proposed_type: "false_positive", topic: "time", bridge: "Ten minutes apart." }),
       cand({ qa_id_1: "A-Q2", qa_id_2: "B-Q2", quote_1: "Around 9:30.", quote_2: "a bit after 9", proposed_type: "false_positive", topic: "time", bridge: "Different events." }),
     ]);
+    // The same event is audited; the two different events share nothing, so
+    // the pairing is not judged at all, only counted.
     expect(out.dismissed.map((d) => `${d.a.qaId}/${d.b.qaId}:${d.reason}`)).toEqual(["A-Q1/B-Q1:within_tolerance"]);
-    expect(out.setAside).toBe(1);
+    expect(out.accounting.unrelated).toBe(1);
+  });
+});
+
+describe("same-question denial", () => {
+  it("makes a model 'inferred' denial-vs-admission to the same question direct", () => {
+    const ta = parseTranscript("Q: Did you leave the depot at any point?\nA: No, I never left the depot that afternoon.", "A");
+    const tb = parseTranscript("Q: Did you step away from the depot?\nA: Yes, I walked to the corner store for water.", "B");
+    const out = evaluateCandidates({ a: ta, b: tb, keyEntities: "" }, [
+      cand({ qa_id_1: "A-Q1", qa_id_2: "B-Q1", quote_1: "No, I never left the depot that afternoon.", quote_2: "Yes, I walked to the corner store for water.", proposed_type: "inferential", topic: "location", bridge: "Walking to the store means leaving the depot." }),
+    ]);
+    expect(out.findings[0].type).toBe("direct");
+    expect(out.findings[0].overrides.map((o) => o.rule)).toContain("same-question-denial");
   });
 });

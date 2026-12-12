@@ -9,6 +9,7 @@
 import type { ContradictionType, DismissalReason, Features, Override, Topic } from "@/lib/domain/types";
 import { denialAgainstAdmission, SCOPE_BRIDGE, scopeMismatch, WEIGHTS, type PairTexts } from "./score";
 import { describeGap } from "./times";
+import { topicWords } from "./features";
 
 export const MIN_BRIDGE_CHARS = 12;
 
@@ -24,12 +25,18 @@ export type Classification =
     }
   | { kind: "dismissed"; reason: DismissalReason; detail: string; overrides: Override[] };
 
+/** Dismissals listed in their own "Set aside" group rather than the main audit list. */
+export const SET_ASIDE_REASONS: DismissalReason[] = ["different_questions", "repeated", "weak_support"];
+
 export const DISMISSAL_LABELS: Record<DismissalReason, string> = {
   within_tolerance: "Within time tolerance",
   compatible: "Compatible statements",
   no_bridge: "No bridging assumption",
   quote_not_found: "Quote not found in transcript",
   invalid_pair: "Not a cross-deposition pair",
+  different_questions: "Different questions",
+  repeated: "Same answer repeated",
+  weak_support: "Does not conflict on its own",
 };
 
 export function classify(input: {
@@ -52,9 +59,19 @@ export function classify(input: {
   };
 
   // Rule 1 - time pairs are decided by arithmetic, not opinion.
-  if (topic === "time" && f.timeGapMinutes !== null && f.toleranceMinutes !== null) {
-    const gap = f.timeGapMinutes;
-    const tol = f.toleranceMinutes;
+  // A pair the model already called compatible gets the arithmetic as its
+  // stated reason whatever topic it was filed under; promotion to direct
+  // still needs a time topic.
+  const timed = f.timeGapMinutes !== null && f.toleranceMinutes !== null;
+  // Two quotes about the same event ("at the depot from 1 until about 5" /
+  // "got to the depot around quarter past one") whose times agree are not a
+  // conflict, whatever the model called them. "Home at 9" vs "the bar at
+  // 9" share no topic word, so they are left alone.
+  const sameEvent =
+    !!input.texts && topicWords(input.texts.quoteA).some((w) => topicWords(input.texts!.quoteB).includes(w));
+  if (timed && (topic === "time" || proposed === "false_positive" || sameEvent)) {
+    const gap = f.timeGapMinutes as number;
+    const tol = f.toleranceMinutes as number;
     if (gap <= tol) {
       set("false_positive", "time-within-tolerance", `${describeGap(gap)} apart is inside the ${tol}-min tolerance`);
       return {
@@ -66,7 +83,7 @@ export function classify(input: {
         overrides,
       };
     }
-    if (sameQuestion) {
+    if (sameQuestion && topic === "time") {
       set(
         "direct",
         "same-question-time-conflict",
@@ -124,6 +141,16 @@ export function classify(input: {
         "hedged-different-question",
         "Absolute claim versus a hedged answer to a different question",
       );
+    }
+  }
+
+  // Rule 4b - asked the same question, a denial met by an admission that
+  // touches it ("Did you leave the depot?" "No, never" / "Yes, I walked to
+  // the corner store") needs no assumption: it is direct.
+  if (type === "inferential" && (sameQuestion || f.polarityFlip) && input.texts) {
+    const d = denialAgainstAdmission(f, input.texts);
+    if (d.hit && d.kind !== "scope") {
+      set("direct", "same-question-denial", "Same question answered with a denial, then an admission");
     }
   }
 

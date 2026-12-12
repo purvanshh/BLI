@@ -9,7 +9,7 @@ import type { ProposedCandidate } from "@/lib/domain/candidates";
 import type { ParsedTranscript } from "@/lib/domain/types";
 import { questionSimilarity } from "./features";
 import { WEIGHTS } from "./score";
-import { extractTimes } from "./times";
+import { CLEAR_CLOCK, extractTimes, TIME_QUESTION } from "./times";
 
 /** Sentences, then clauses: the quote is the clause that carries the time. */
 function sentences(answer: string): string[] {
@@ -35,6 +35,10 @@ export function timeCheckCandidates(
     if (timedA.length === 0) continue;
     for (const pb of b.pairs) {
       if (questionSimilarity(pa, pb) < WEIGHTS.sameQuestionThreshold) continue;
+      // "About ten" deliveries is a count; only pair numbers as times when
+      // a question asks about time or both answers state a clear clock time.
+      const asksTime = TIME_QUESTION.test(pa.question) || TIME_QUESTION.test(pb.question);
+      if (!asksTime && !(CLEAR_CLOCK.test(pa.answer) && CLEAR_CLOCK.test(pb.answer))) continue;
       const timedB = sentences(pb.answer).filter((s) => extractTimes(s).length > 0);
       if (timedB.length === 0) continue;
       const covered = existing.some(

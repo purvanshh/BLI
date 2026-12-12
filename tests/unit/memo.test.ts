@@ -23,7 +23,8 @@ describe("buildMemo", () => {
     expect(memo).toContain("**Sep 9, Q6:**");
     expect(memo).toContain("*Bridging assumption:*");
     expect(memo).toContain("## Appendix: dismissed candidates");
-    expect(memo).toContain("3 direct contradictions, 2 inferred conflicts, 3 candidates dismissed");
+    // The paraphrased quote is listed as rejected, not as an audited dismissal.
+    expect(memo).toContain("3 direct contradictions, 2 inferred conflicts, 2 candidates dismissed");
     expect((memo.match(/^## \d\./gm) ?? []).length).toBe(5);
   });
 });

@@ -14,9 +14,9 @@ import type {
   QAPair,
   Severity,
 } from "@/lib/domain/types";
-import { DISMISSAL_LABELS, classify } from "./classify";
+import { DISMISSAL_LABELS, SET_ASIDE_REASONS, classify } from "./classify";
 import { detectKeyEntities, extractFeatures, parseKeyEntities, topicWords } from "./features";
-import { scoreConfidence, scoreSeverity, WEIGHTS } from "./score";
+import { denialAgainstAdmission, isRelated, scoreConfidence, scoreSeverity, WEIGHTS } from "./score";
 import { normalize } from "./text";
 import { matchQuote, verifyQuote } from "./verify";
 
@@ -64,8 +64,8 @@ export function evaluateCandidates(input: EvaluateInput, candidates: ProposedCan
   const findings: Omit<Finding, "id" | "support">[] = [];
   const dismissed: Omit<Dismissed, "id">[] = [];
   const seen = new Set<string>();
-  let setAside = 0;
   let duplicates = 0;
+  let unrelated = 0;
   const overCap = Math.max(0, candidates.length - MAX_CANDIDATES);
 
   for (const raw of candidates.slice(0, MAX_CANDIDATES)) {
@@ -121,6 +121,13 @@ export function evaluateCandidates(input: EvaluateInput, candidates: ProposedCan
     // Step 4: features from the verified quotes.
     const features = extractFeatures(va.citation.quote, vb.citation.quote, pairA, pairB, keyEntities);
 
+    // A "compatible" pairing of answers that share nothing at all is not a
+    // candidate: there is no claim on one side for the other to meet.
+    if (c.proposed_type === "false_positive" && !isRelated(features)) {
+      unrelated++;
+      continue;
+    }
+
     // Step 5: deterministic reclassification.
     const cls = classify({
       proposed: c.proposed_type,
@@ -146,7 +153,22 @@ export function evaluateCandidates(input: EvaluateInput, candidates: ProposedCan
         cls.reason === "within_tolerance" &&
         topicWords(va.citation.quote).some((w) => topicWords(vb.citation.quote).includes(w));
       if ((cls.reason === "compatible" || cls.reason === "within_tolerance") && (!(sameQuestion || sameEvent) || restated)) {
-        setAside++;
+        // Listed in a separate "Set aside" group, never silently dropped.
+        const reason = restated ? "repeated" : "different_questions";
+        if (dismissed.some((d) => d.a.qaId === va.citation.qaId && d.b.qaId === vb.citation.qaId)) {
+          duplicates++;
+          continue;
+        }
+        dismissed.push({
+          ...base,
+          reason,
+          reasonLabel: DISMISSAL_LABELS[reason],
+          detail: restated
+            ? "Both depositions give the same answer; there is nothing to compare."
+            : "These answers respond to different questions, and nothing in them conflicts.",
+          a: va.citation,
+          b: vb.citation,
+        });
         continue;
       }
       // One dismissed row per pair of answers: the same pair quoted twice
@@ -180,6 +202,7 @@ export function evaluateCandidates(input: EvaluateInput, candidates: ProposedCan
       topic: c.topic,
       features,
       context: `${pairA.question} ${va.citation.quote} ${pairB.question} ${vb.citation.quote}`,
+      quotes: `${va.citation.quote} ${vb.citation.quote}`,
     });
 
     findings.push({
@@ -221,8 +244,13 @@ export function evaluateCandidates(input: EvaluateInput, candidates: ProposedCan
   // become its supporting pairs. The same pair quoted twice is a duplicate.
   const overlaps = (x: Citation, y: Citation) =>
     x.qaId === y.qaId && !!x.span && !!y.span && x.span.start < y.span.end && y.span.start < x.span.end;
+  // Lead with the strongest pair; among equals, the pair that answers the
+  // same question ("Did you leave the depot?" both times) is the canonical one.
   const rank = (x: (typeof findings)[number]) =>
-    SEVERITY_RANK[x.severity] * 10_000 + (x.type === "direct" ? 1000 : 0) + x.confidence;
+    SEVERITY_RANK[x.severity] * 10_000 +
+    (x.features.questionSimilarity >= WEIGHTS.sameQuestionThreshold || x.features.polarityFlip ? 2000 : 0) +
+    (x.type === "direct" ? 1000 : 0) +
+    x.confidence;
   const clusters: { lead: (typeof findings)[number]; members: (typeof findings)[number][] }[] = [];
   for (const f of [...findings].sort((x, y) => rank(y) - rank(x))) {
     // Same topic, and one side quotes the same claim. Two different
@@ -241,6 +269,30 @@ export function evaluateCandidates(input: EvaluateInput, candidates: ProposedCan
     else clusters.push({ lead: f, members: [] });
   }
   let supporting = 0;
+  const question = (side: "A" | "B", id: string) =>
+    (side === "A" ? input.a : input.b).pairs.find((p) => p.id === id)?.question ?? "";
+  const shares = (x: string, y: string) => topicWords(x).some((w) => topicWords(y).includes(w));
+  /**
+   * A pair is attached as supporting evidence only if it conflicts on its
+   * own: it answers the same question, it passes the denial check
+   * (the admission touches what was denied), or its other quote restates
+   * the lead's claim. "Never met her or spoken to her" vs "I left them on
+   * her desk" shares a quote with a real finding but conflicts with
+   * nothing, so it is never shown under it.
+   */
+  const supportsOnItsOwn = (lead: (typeof findings)[number], m: (typeof findings)[number]) => {
+    if (m.features.questionSimilarity >= WEIGHTS.sameQuestionThreshold) return true;
+    const texts = { quoteA: m.a.quote, quoteB: m.b.quote, questionA: question("A", m.a.qaId), questionB: question("B", m.b.qaId) };
+    // Only the specific denial checks count here (a person for "alone", a
+    // place for "anywhere" or "straight", a scope shift). A generic shared
+    // word ("never left the depot" / "got to the depot") is the setting,
+    // not the thing denied.
+    const d = denialAgainstAdmission(m.features, texts, { related: true });
+    if (d.hit && d.kind !== "shared") return true;
+    if (overlaps(lead.a, m.a)) return shares(m.b.quote, lead.b.quote);
+    if (overlaps(lead.b, m.b)) return shares(m.a.quote, lead.a.quote);
+    return false;
+  };
   const clustered: Omit<Finding, "id">[] = clusters.map(({ lead, members }) => {
     const support: SupportingPair[] = [];
     for (const m of members) {
@@ -248,6 +300,21 @@ export function evaluateCandidates(input: EvaluateInput, candidates: ProposedCan
       const alreadyShown = support.some((x) => x.a.qaId === m.a.qaId && x.b.qaId === m.b.qaId);
       if (samePair || alreadyShown) {
         duplicates++;
+        continue;
+      }
+      if (!supportsOnItsOwn(lead, m)) {
+        const shared = overlaps(lead.a, m.a) ? m.a.quote : m.b.quote;
+        dismissed.push({
+          origin: m.origin,
+          proposedType: m.proposedType,
+          topic: m.topic,
+          explanation: m.explanation,
+          reason: "weak_support",
+          reasonLabel: DISMISSAL_LABELS.weak_support,
+          detail: `Shares “${shared}” with a finding, but these two answers do not conflict on their own, so they are not shown as evidence for it.`,
+          a: m.a,
+          b: m.b,
+        });
         continue;
       }
       supporting++;
@@ -265,10 +332,13 @@ export function evaluateCandidates(input: EvaluateInput, candidates: ProposedCan
   for (let i = dismissed.length - 1; i >= 0; i--) {
     const d = dismissed[i];
     if (d.reason === "quote_not_found" || d.reason === "invalid_pair") continue;
-    const contradicted =
-      d.reason === "compatible"
-        ? shownPairs.some((p) => overlaps(p.a, d.a) || overlaps(p.b, d.b))
-        : shownPairs.some((p) => overlaps(p.a, d.a) && overlaps(p.b, d.b));
+    // Only the model's "compatible" verdict can be overruled by a finding;
+    // a time-tolerance dismissal is arithmetic and always stays.
+    if (d.reason !== "compatible") continue;
+    // Only the very same claims on both sides: a compatible verdict on a
+    // different claim from the same answer ("from 1 until about 5" next to
+    // a finding about leaving) stays listed.
+    const contradicted = shownPairs.some((p) => overlaps(p.a, d.a) && overlaps(p.b, d.b));
     if (contradicted) {
       dismissed.splice(i, 1);
       duplicates++;
@@ -284,6 +354,30 @@ export function evaluateCandidates(input: EvaluateInput, candidates: ProposedCan
       x.a.number - y.a.number,
   );
 
+  // One row per pair of answers in Dismissed, under its strongest reason.
+  const PRECEDENCE: Dismissed["reason"][] = [
+    "within_tolerance", "compatible", "no_bridge", "weak_support", "different_questions", "repeated",
+  ];
+  const strength = (d: Omit<Dismissed, "id">) => {
+    const i = PRECEDENCE.indexOf(d.reason);
+    return i < 0 ? -1 : PRECEDENCE.length - i;
+  };
+  const byPair = new Map<string, Omit<Dismissed, "id">>();
+  const kept: Omit<Dismissed, "id">[] = [];
+  for (const d of dismissed) {
+    if (d.reason === "quote_not_found" || d.reason === "invalid_pair") {
+      kept.push(d);
+      continue;
+    }
+    const key = `${d.a.qaId}|${d.b.qaId}`;
+    const prev = byPair.get(key);
+    if (prev) duplicates++;
+    if (!prev || strength(d) > strength(prev)) byPair.set(key, d);
+  }
+  dismissed.length = 0;
+  dismissed.push(...byPair.values(), ...kept);
+
+  const setAside = dismissed.filter((d) => SET_ASIDE_REASONS.includes(d.reason)).length;
   return {
     findings: clustered.map((f, i) => ({ ...f, id: `F${i + 1}` })),
     dismissed: dismissed.map((d, i) => ({ ...d, id: `D${i + 1}` })),
@@ -293,9 +387,10 @@ export function evaluateCandidates(input: EvaluateInput, candidates: ProposedCan
       findings: clustered.length,
       supporting,
       duplicates,
-      dismissed: dismissed.length,
+      dismissed: dismissed.length - setAside,
       setAside,
       overCap,
+      unrelated,
     },
     keyEntities: { entered, detected },
   };

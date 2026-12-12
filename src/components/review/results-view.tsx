@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { depositionLabel } from "@/lib/domain/labels";
 import type { AnalysisResult, Finding, Severity } from "@/lib/domain/types";
-import { buildMemo } from "@/lib/memo";
+import { auditDismissals, buildMemo } from "@/lib/memo";
 import { DismissedSection } from "./dismissed-section";
 import { FindingCard } from "./finding-card";
 import { TYPE_STYLES } from "./labels";
@@ -228,7 +228,7 @@ export function ResultsView({
                 <span className="text-ink-4"> · </span>
                 <b className={clsx("font-semibold", TYPE_STYLES.inferential.text)}>{counts.inferential} inferred</b>
                 <span className="text-ink-4"> · </span>
-                <span className="text-dismissed">{result.dismissed.length} dismissed</span>
+                <span className="text-dismissed">{auditDismissals(result).length} dismissed</span>
               </span>
               {drift.note ? (
                 <span className="inline-flex items-start gap-1.5 text-ink-2">

@@ -13,6 +13,7 @@ function features(over: Partial<Features> = {}): Features {
     toleranceMinutes: null,
     questionSimilarity: 0,
     sharedTerms: 0,
+    polarityFlip: false,
     scope: { a: null, b: null },
     keyEntities: [],
     ...over,
@@ -109,8 +110,13 @@ describe("scoreConfidence factors", () => {
 describe("scoreSeverity", () => {
   it("high for key entities, then whereabouts; medium for time and people; low otherwise", () => {
     expect(scoreSeverity({ topic: "other", features: features({ keyEntities: ["Daniel Cho"] }), context: "" }).severity).toBe("high");
-    expect(scoreSeverity({ topic: "location", features: features(), context: "" }).severity).toBe("high");
+    expect(scoreSeverity({ topic: "location", features: features(), context: "Where were you on March 8th?" }).severity).toBe("high");
     expect(scoreSeverity({ topic: "other", features: features(), context: "Where were you that night?" }).severity).toBe("high");
+    // A place claim without a date or time anchor is access, not an alibi.
+    expect(scoreSeverity({ topic: "location", features: features(), context: "Have you been in the office? Never. I left them on her desk every Friday." })).toEqual({
+      severity: "medium",
+      reason: "Concerns access to a location",
+    });
     expect(scoreSeverity({ topic: "time", features: features(), context: "" }).severity).toBe("medium");
     expect(scoreSeverity({ topic: "people", features: features(), context: "" }).severity).toBe("medium");
     expect(scoreSeverity({ topic: "objects", features: features(), context: "Do you own a car?" }).severity).toBe("low");

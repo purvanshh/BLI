@@ -19,7 +19,13 @@ export interface TimeMention {
 const DAY = 24 * 60;
 
 /** Words that make a bare number ("around 10") read as a clock time. */
-const TIME_CUES = "around|about|at|by|until|till|til|maybe|before|after|past|near|roughly|approximately|like|or|to|between|and";
+const TIME_CUES = "around|about|at|by|until|till|til|maybe|before|after|past|near|roughly|approximately|like|or|to|between|and|from";
+
+/** Hours written as words: "quarter past one", "roughly five". */
+const HOUR_WORDS: Record<string, number> = {
+  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12,
+};
+const HOUR_WORD = Object.keys(HOUR_WORDS).join("|");
 
 const PATTERNS: { re: RegExp; read: (m: RegExpMatchArray) => number[] | null }[] = [
   {
@@ -31,6 +37,21 @@ const PATTERNS: { re: RegExp; read: (m: RegExpMatchArray) => number[] | null }[]
     // 7pm, 7 p.m., 11 o'clock
     re: /\b(\d{1,2})\s*(a\.?m\.?|p\.?m\.?|o'clock)/gi,
     read: (m) => clock(+m[1], 0, m[2].toLowerCase().startsWith("o") ? undefined : m[2]),
+  },
+  {
+    // quarter past one, half past seven, quarter to five (words or digits)
+    re: new RegExp(`\\b(quarter|half)\\s+(past|after|to|before)\\s+(${HOUR_WORD}|\\d{1,2})\\b`, "gi"),
+    read: (m) => {
+      const h = HOUR_WORDS[m[3].toLowerCase()] ?? +m[3];
+      const mins = m[1].toLowerCase() === "half" ? 30 : 15;
+      const forward = /past|after/i.test(m[2]);
+      return clock(forward ? h : h === 1 ? 12 : h - 1, forward ? mins : 60 - mins, undefined);
+    },
+  },
+  {
+    // "roughly five", "about ten o'clock": an hour word after a cue word.
+    re: new RegExp(`\\b(?:${TIME_CUES})\\s+(${HOUR_WORD})(?:\\s+o'clock)?\\b(?!\\s*(?:minutes?|mins?|hours?|years?|days?|weeks?|months?|times|people|of\\b|or\\b))`, "gi"),
+    read: (m) => clock(HOUR_WORDS[m[1].toLowerCase()], 0, undefined),
   },
   { re: /\bmidnight\b/gi, read: () => [0] },
   { re: /\bnoon\b|\bmidday\b/gi, read: () => [12 * 60] },
@@ -104,4 +125,20 @@ export function describeGap(minutes: number): string {
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
   return m === 0 ? `${h} h` : `${h} h ${m} min`;
+}
+
+/** The question asks about time, so a number in the answer is a time, not a count. */
+export const TIME_QUESTION = /\b(?:when|what time|how long|until|what hour)\b|\b(?:morning|afternoon|evening|night)\b|\b\d{1,2}\s*(?:am|pm|a\.m\.|p\.m\.)/i;
+/** A clock time nobody could read as a count: 9:30, 7pm, quarter past one, midnight. */
+export const CLEAR_CLOCK = /\d{1,2}:\d{2}|\d\s*(?:am|pm|a\.m|p\.m)|o'clock|\b(?:quarter|half) (?:past|to|after|before)\b|\bmidnight\b|\bnoon\b/i;
+
+
+/**
+ * Clock times in an answer, read only when the context makes them times:
+ * the question asks about time, or the answer states a clear clock time.
+ * "About ten" deliveries is a count, not 10:00.
+ */
+export function timesInAnswer(quote: string, question: string, otherQuestion = ""): TimeMention[] {
+  if (TIME_QUESTION.test(question) || TIME_QUESTION.test(otherQuestion) || CLEAR_CLOCK.test(quote)) return extractTimes(quote);
+  return [];
 }

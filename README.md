@@ -28,7 +28,7 @@ npm run dev        # http://localhost:3000
 
 | Command | What it does |
 | --- | --- |
-| `npm test` | 129 unit, golden, regression, adversarial, security and API tests (offline, no key) |
+| `npm test` | 140 unit, golden, regression, adversarial, security and API tests (offline, no key) |
 | `npm run check` | Typecheck + lint + tests |
 | `npm run eval` | Live model on the sample + 2 synthetic cases; precision/recall per type (needs a key) |
 | `npm run record-demo` | Re-record the demo fixture from the live model (needs a key) |
@@ -108,7 +108,7 @@ tests/                       Vitest suites
 3. **Verify.** Each quote must match its cited **answer** (questions never count) at ≥ 0.9 token overlap. A real quote cited to the wrong question is re-cited and marked. Anything else is rejected before scoring. This removes the "no mention of wife" class of error.
 4. **Features.** Computed from the verified quotes, never from model output: hedges, absolutes, negation, clock times (with 12-hour ambiguity and midnight handled), place scope, question similarity, key entities.
 5. **Reclassify.** Deterministic overrides, each recorded and shown on the card:
-   - Time pair within tolerance (10 min exact, 30 min hedged) → **dismissed**, whatever the model said.
+   - Time pair within tolerance (10 min exact, 30 min hedged) → **dismissed**, whatever the model said, when the pair is about time or both quotes describe the same event ("at the depot from 1 until about 5" vs "got to the depot around quarter past one"). Spelled-out times ("quarter past one", "roughly five") are read. Numbers count as clock times only in a time context, so "about ten" deliveries is a count, not 10:00.
    - Same question, times beyond tolerance → **direct**.
    - **A denial met by a later admission that touches it is never "compatible"** → **inferred**. Three guards apply:
      - **A real denial:** an exclusionary word ("alone", "never", "no one", "anyone" in a denial), or a plain denial while the place scope shifts ("don't know where that is" for the warehouse vs "driven through that part of town").
@@ -116,12 +116,25 @@ tests/                       Vitest suites
      - **Related answers:** the questions overlap, the answers share topical words, or both are about a place.
 
      The promoted card gets a rule-written explanation and a bridge that quotes both answers. The model's opposite reading is kept in the override note, so a card never argues with its own label. A plain denial against a same-scope admission ("no key of my own" vs "borrowed a key") is left to the model.
+   - **Same question, denial then admission → direct.** This includes the same yes/no question in different words, answered "No" then "Yes" ("Did you leave the depot?" / "Did you step away from the depot?").
    - "Direct" across different place scopes → **inferred** (the scope mismatch also costs 10 points).
    - "Direct" with an absolute against a hedged answer to a different question → **inferred**.
    - "Inferred" with no stated bridging assumption → **dismissed**.
-   - A pair is dismissed as compatible only when both statements can be true with no extra assumption. The Dismissed list shows only the false positives worth auditing: answers to the same question (or, for times, the same event) that look different but agree. Pairs across unrelated questions and repeated answers are counted, not listed. A claim one pass called compatible while another found it conflicting is decided by the finding.
-   - **One contradiction, one card.** Findings on the same topic that quote the same claim are clustered. For example, "didn't stop anywhere" and "drove straight home" both against "stopped at the gas station" become one card with "Also supported by". Counts in the header are clusters, not raw pairs.
-   - **Every candidate is accounted for**, in a line under the Dismissed list and in the memo. For example: "17 candidates: 5 findings, 1 folded into a finding as supporting evidence, 3 dismissed, 5 compatible across different questions or repeated, not listed, 3 duplicates merged."
+   - A pair is dismissed as compatible only when both statements can be true with no extra assumption.
+   - **One contradiction, one card.** Findings on the same topic that quote the same claim are clustered. For example, "didn't stop anywhere" and "drove straight home" both against "stopped at the gas station" become one card with "Also supported by". The lead is the pair that answers the same question. Header counts are cards, not raw pairs.
+   - **Supporting evidence must stand on its own.** A pair is attached under a finding only if it conflicts by itself:
+     - it answers the same question;
+     - it passes a specific denial check (a person for "alone", a place for "anywhere" or "straight", a scope shift);
+     - or its other quote restates the lead's claim.
+
+     "Never met her or spoken to her" vs "I left them on her desk" shares a quote with a real finding but conflicts with nothing. It is never shown as evidence; it is listed as "Does not conflict on its own".
+   - **Nothing judged is hidden.** The Dismissed section has three groups:
+     - **Not contradictions:** the audited false positives, meaning answers to the same question (or the same event) that look different but agree.
+     - **Set aside:** compatible pairs across different questions, repeated answers, and pairs that do not conflict on their own.
+     - **Rejected:** a quote not found in the transcript.
+
+     Each pair of answers appears once, under its strongest reason. A pairing of answers that share nothing at all ("One sister, Dana" vs "my brother's pickup", called compatible) was never a candidate. It is counted, not listed.
+   - **Every candidate is accounted for**, in a line under the Dismissed list and in the memo. For example: "19 candidates: 3 findings, 1 folded into a finding as supporting evidence, 4 dismissed, 2 set aside (listed under Dismissed), 7 duplicates merged, 2 pairings of unrelated answers ignored."
 6. **Score.** Confidence and severity (below).
 7. **Respond.** Findings sorted by severity then confidence, plus dismissed candidates with reasons, hedge drift, model name and latency.
 
@@ -137,7 +150,16 @@ tests/                       Vitest suites
 | H, hedging | 5 per hedge across both quotes, capped | 0 to −20 |
 | P, scope mismatch | Place scopes differ | 0 / −10 |
 
-Bands: 75+ Strong, 50–74 Moderate, under 50 Weak. The score never reaches 100. **Severity is a separate axis.** High: touches a key entity, or concerns whereabouts on the date in question. Medium: timing, or contact with third parties. Low: everything else.
+Bands: 75+ Strong, 50–74 Moderate, under 50 Weak. The score never reaches 100. **Severity is a separate axis:**
+- **High:** touches a key entity, or concerns whereabouts on the date in question.
+- **Medium:** timing, access to a location, or contact with third parties.
+- **Low:** everything else.
+
+"Whereabouts on the date in question" needs both:
+- **an anchor:** a calendar date, a clock time, or "that afternoon / evening / night";
+- **a place claim in the quotes themselves,** not just in a question.
+
+A place claim without an anchor ("never set foot in the office" vs "every Friday") is "Concerns access to a location" (Medium).
 
 **Key entities** are the ones typed into the form *plus* the names and places the examining lawyer asked about in both depositions (on the sample: Daniel Cho and Hargrove Street). Re-examining a name months later marks it as central to the case, so Cho ranks High even when the field is left empty.
 
@@ -159,20 +181,27 @@ Dismissed: pizza ~7pm vs groceries ~7:30 (within the 30-min hedged tolerance), "
 
 ## Eval (live model)
 
-`npm run eval` scores the live model plus the deterministic layer against four answer keys in `eval/answer-keys.ts`:
+`npm run eval` scores the live model plus the deterministic layer against five answer keys in `eval/answer-keys.ts`:
 - the brief's sample;
 - two synthetic cases with time-tolerance traps, scope and polarity changes, and must-not-appear pairs;
-- a reviewer's case (Elena Marsh) whose types and dismissals were set before the code saw it.
+- two reviewer cases, Elena Marsh and Tomas Reyes, whose types and dismissals were set before the code saw them.
 
-Where a label is genuinely arguable, the key accepts a set: stick shift may be direct or inferred, and so may Delgado's contract pair. Latest run with `gpt-5.4-mini`, effort `low`, 3 passes, 7–12 s per case:
+Where a label is genuinely arguable, the key accepts a set: stick shift, the manager's office and Delgado's contract pair may each be direct or inferred. Findings and the audited Dismissed list are scored. Set-aside rows are listed for audit but not claimed as judged false positives, so they are reported, not scored. Latest run with `gpt-5.4-mini`, effort `low`, 3 passes, 10–12 s per case:
 
 | Type | Precision | Recall | (tp / predicted / gold) |
 | --- | --- | --- | --- |
-| direct | 100% | 100% | 11 / 11 / 11 |
-| inferential | 100% | 100% | 5 / 5 / 5 |
-| false positive | 88% | 88% | 7 / 8 / 8 |
+| direct | 100% | 100% | 13 / 13 / 13 |
+| inferential | 100% | 100% | 6 / 6 / 6 |
+| false positive | 92% | 100% | 12 / 13 / 12 |
 
-Must-not-appear violations: 1. Okafor's reworded repeat ("Once, for a birthday party" vs "Just the one time, for his birthday") is listed as a compatible pair. The false-positive miss is the sample's "never met" vs "not face to face", which a fast pass proposes in about half the runs.
+Must-not-appear violations: 1. Okafor's reworded repeat ("Once, for a birthday party" vs "Just the one time, for his birthday") is listed as a compatible pair. The sample's "never met" vs "not face to face" false positive is proposed by a fast pass in about half the runs, so false-positive recall varies between runs.
+
+**On the Tomas Reyes case**, five live runs each showed:
+- depot and Helen as direct and High, with the depot card led by the same-question pair;
+- the office pair kept as a finding, with the reason "Concerns access to a location";
+- exactly the four expected dismissals, including "1 until about 5" vs "quarter past one … roughly five" as within tolerance;
+- the two non-conflicting pairs listed as set aside rather than attached as evidence;
+- nothing hidden.
 
 **On the Elena Marsh case**, five more live runs each showed exactly the expected five findings: stop (with "drove straight home" folded in), key, headcount, phone and stick shift. They also showed exactly the three expected dismissals, and never Dana in the Dismissed list. One run also listed a paraphrased quote under "Rejected: quote not in transcript", which is the PRD's audit trail working. One pass once proposed "One sister, Dana" vs "my brother's pickup" as a contradiction. It is arguably a real one (she named only a sister when asked about siblings), so it is left to the model, but it can never fold into the stick-shift card.
 
@@ -232,7 +261,7 @@ The rate limiter keeps its state in memory, which is correct for the single-cont
 
 ## Testing
 
-`npm test` runs 129 tests, all offline:
+`npm test` runs 140 tests, all offline:
 
 - **Unit**
   - Parser: formats, continuation lines, unanswered questions, CRLF, curly quotes.
@@ -259,6 +288,12 @@ The rate limiter keeps its state in memory, which is correct for the single-cont
   - no Dana in the Dismissed list;
   - every candidate accounted for;
   - a promoted card never keeping the model's "does not conflict" explanation.
+- **Third golden test** (`tests/regression-reyes.test.ts`). It replays a reviewer's live run on the Tomas Reyes case, which had two non-conflicting pairs attached as evidence, a false "whereabouts" reason and a hidden dismissal. It asserts:
+  - depot and Helen are direct and High; the office pair is a finding, with lower confidence, and the reason "Concerns access to a location";
+  - neither bad pair is attached as evidence, and both are listed as set aside;
+  - exactly four audited dismissals, with time-tolerance reasons;
+  - the footer has no "not listed" count, and every candidate is accounted for;
+  - the sons never appear, and "about ten" deliveries is not read as a clock time.
 - **Adversarial**
   - Hallucinated quotes, quotes taken from questions, same-deposition pairs, swapped sides and duplicates.
   - "around 8" vs "8:05" must be dismissed; 8:00 vs 8:20 exact must be direct.

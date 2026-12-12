@@ -5,7 +5,7 @@
 import type { Features, QAPair } from "@/lib/domain/types";
 import { ABSOLUTES, HEDGES, NEGATIONS, SCOPE_TIERS } from "./lexicon";
 import { contentWords, jaccard, normalize, round, words } from "./text";
-import { extractTimes, minTimeGap, timeTolerance } from "./times";
+import { minTimeGap, timeTolerance, timesInAnswer } from "./times";
 
 /**
  * Find whole-phrase occurrences, longest phrases first, without letting
@@ -57,6 +57,15 @@ export const GENERIC = new Set(
   said say says really just like sure maybe around about time went go going came come back got get getting
   told tell asked ask yes yeah okay well even still also much many thing things something anything`.split(/\s+/),
 );
+
+const opensYes = (a: string) => /^\s*(?:yes|yeah|yep|i did|i have)\b/i.test(a);
+const opensNo = (a: string) => /^\s*(?:no|nope|never|i didn't|i did not|i have not|i haven't)\b/i.test(a);
+
+export function polarityFlip(qa: QAPair, qb: QAPair): boolean {
+  const sameSubject = topicWords(qa.question).some((w) => topicWords(qb.question).includes(w));
+  const flipped = (opensNo(qa.answer) && opensYes(qb.answer)) || (opensYes(qa.answer) && opensNo(qb.answer));
+  return sameSubject && flipped;
+}
 
 export function sharedTerms(qa: QAPair, qb: QAPair): number {
   const words = (p: QAPair) => contentWords(`${p.question} ${p.answer}`).filter((w) => !GENERIC.has(w));
@@ -143,8 +152,8 @@ export function extractFeatures(
 ): Features {
   const hedgesA = countHedges(quoteA);
   const hedgesB = countHedges(quoteB);
-  const timesA = extractTimes(quoteA);
-  const timesB = extractTimes(quoteB);
+  const timesA = timesInAnswer(quoteA, pairA.question, pairB.question);
+  const timesB = timesInAnswer(quoteB, pairB.question, pairA.question);
   const gap = minTimeGap(timesA, timesB);
   const eitherHedged = hedgesA.length > 0 || hedgesB.length > 0;
 
@@ -166,6 +175,7 @@ export function extractFeatures(
     toleranceMinutes: gap === null ? null : timeTolerance(eitherHedged),
     questionSimilarity: questionSimilarity(pairA, pairB),
     sharedTerms: sharedTerms(pairA, pairB),
+    polarityFlip: polarityFlip(pairA, pairB),
     scope: { a: scopeA, b: scopeB },
     keyEntities: keyEntities.filter((e) => mentionsEntity(context, e)),
   };
@@ -203,7 +213,16 @@ export function mentionsPlace(text: string): boolean {
  * Topical words of a quote: content words minus negations, absolutes and
  * words every testimony uses. "No, I didn't stop anywhere." -> ["stop"].
  */
+/** Parts of the day and dates: they anchor a statement in time but are not its subject. */
+const TIME_WORDS = new Set(
+  `morning afternoon evening night tonight today yesterday day days week weekend weekly hour hours minute minutes
+  january february march april may june july august september october november december
+  monday tuesday wednesday thursday friday saturday sunday`.split(/\s+/),
+);
+
 export function topicWords(text: string): string[] {
   const drop = new Set<string>([...NEGATIONS, ...ABSOLUTES.flatMap((a) => a.split(" "))]);
-  return contentWords(text).filter((w) => !GENERIC.has(w) && !drop.has(w) && !/^\d/.test(w));
+  return contentWords(text).filter(
+    (w) => !GENERIC.has(w) && !drop.has(w) && !TIME_WORDS.has(w) && !/^\d/.test(w) && !/^\d+(st|nd|rd|th)$/.test(w),
+  );
 }

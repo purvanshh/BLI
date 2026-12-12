@@ -19,7 +19,7 @@ import type {
   Topic,
 } from "@/lib/domain/types";
 import { MATCH_THRESHOLD } from "./verify";
-import { describeGap } from "./times";
+import { describeGap, extractTimes } from "./times";
 import { mentionsPerson, mentionsPlace, topicWords } from "./features";
 
 export const WEIGHTS = {
@@ -66,7 +66,7 @@ export function scopeMismatch(f: Features): boolean {
 }
 
 /** Absolutes that exclude something, as opposed to universals that assert ("all", "the whole"). */
-const EXCLUSIVE = new Set(["never", "alone", "no one", "nobody", "nothing", "none", "not once", "nowhere", "anyone", "anybody", "anywhere"]);
+const EXCLUSIVE = new Set(["never", "alone", "no one", "nobody", "nothing", "none", "not once", "nowhere", "anyone", "anybody", "anywhere", "straight"]);
 
 /** Question similarity at which two answers count as related for the denial rule. */
 const RELATED_QUESTIONS = 0.15;
@@ -94,7 +94,7 @@ export interface PairTexts {
 }
 
 const PERSON_DENIALS = new Set(["alone", "no one", "nobody", "anyone", "anybody"]);
-const PLACE_DENIALS = new Set(["anywhere", "nowhere"]);
+const PLACE_DENIALS = new Set(["anywhere", "nowhere", "straight"]);
 
 const short = (q: string) => {
   const t = q.trim().replace(/\s+/g, " ");
@@ -122,9 +122,11 @@ const short = (q: string) => {
 export function denialAgainstAdmission(
   f: Features,
   t?: PairTexts,
-): { hit: boolean; reason: string; bridge: string; explanation: string } {
-  const miss = { hit: false, reason: "", bridge: "", explanation: "" };
-  if (!t || !isRelated(f)) return miss;
+  /** Skip the relatedness test: the caller already knows the answers are linked (a shared quote). */
+  opts: { related?: boolean } = {},
+): { hit: boolean; kind: "person" | "place" | "shared" | "scope" | null; reason: string; bridge: string; explanation: string } {
+  const miss = { hit: false, kind: null, reason: "", bridge: "", explanation: "" };
+  if (!t || !(opts.related || isRelated(f))) return miss;
   const quote = { a: t.quoteA, b: t.quoteB };
   const question = { a: t.questionA, b: t.questionB };
   for (const [deny, admit] of [
@@ -140,14 +142,23 @@ export function denialAgainstAdmission(
 
     const term = f.absolutes[deny].find((x) => EXCLUSIVE.has(x));
     if (term) {
-      const linked = PERSON_DENIALS.has(term)
+      const kind = PERSON_DENIALS.has(term)
         ? mentionsPerson(quote[admit])
+          ? "person"
+          : null
         : PLACE_DENIALS.has(term)
-          ? mentionsPlace(quote[admit]) || sharesDenied
-          : sharesDenied;
-      if (linked) {
+          ? mentionsPlace(quote[admit])
+            ? "place"
+            : sharesDenied
+              ? "shared"
+              : null
+          : sharesDenied
+            ? "shared"
+            : null;
+      if (kind) {
         return {
           hit: true,
+          kind,
           reason: `“${term}” in the ${earlier ? "earlier" : "later"} answer is contradicted by what the ${earlier ? "later" : "earlier"} answer admits`,
           bridge: `If “${short(quote[admit])}” is true, then “${short(quote[deny])}” cannot be.`,
           explanation: `${said} The second describes what the first ruled out.`,
@@ -157,6 +168,7 @@ export function denialAgainstAdmission(
     if (f.negated[deny] && scopeMismatch(f)) {
       return {
         hit: true,
+        kind: "scope",
         reason: `A denial about the ${f.scope[deny]} is met by an admission about the ${f.scope[admit]}`,
         bridge: SCOPE_BRIDGE,
         explanation: `${said} Being in the surrounding area sits uneasily with not knowing where the place is.`,
@@ -271,25 +283,48 @@ export function scoreConfidence(input: ScoreInput): {
 }
 
 const WHEREABOUTS_RE =
-  /\bwhere\b|\bat home\b|\bwas home\b|\bwent out\b|\bleft (?:the|my|home)\b|\bbeen to\b|\bvisited\b|\bwhereabouts\b/i;
+  /\bwhere\b|\bat home\b|\bwas home\b|\bwent out\b|\bleft (?:the|my|home)\b|\bbeen to\b|\bvisited\b|\bwhereabouts\b|\bleave\b|\bstep(?:ped)? away\b/i;
+
+/**
+ * "Whereabouts on the date in question" needs the date in question: a
+ * calendar date, a clock time, or "that afternoon / evening / night". A
+ * place claim without one ("never set foot in the office" vs "every
+ * Friday") is about access to a place, not an alibi.
+ */
+const DATE_ANCHOR_RE =
+  /\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+\d{1,2}(?:st|nd|rd|th)?\b|\b\d{1,2}(?:st|nd|rd|th)\b|\bthat (?:morning|afternoon|evening|night|day)\b|\b(?:tonight|that night)\b|\bthe date in question\b/i;
+
+export function hasDateAnchor(context: string): boolean {
+  return DATE_ANCHOR_RE.test(context) || extractTimes(context).length > 0;
+}
 
 export function scoreSeverity(input: {
   topic: Topic;
   features: Features;
+  /** Questions and quotes: used for the date anchor. */
   context: string;
+  /** The two quotes alone: what the statements are about. Defaults to context. */
+  quotes?: string;
 }): { severity: Severity; reason: string } {
   const { topic, features, context } = input;
+  const quotes = input.quotes ?? context;
   if (features.keyEntities.length > 0) {
     return {
       severity: "high",
       reason: `Touches key ${features.keyEntities.length > 1 ? "entities" : "entity"}: ${features.keyEntities.join(", ")}`,
     };
   }
-  if (topic === "location" || WHEREABOUTS_RE.test(context)) {
+  // "After you left the office" in a question does not make a phone answer
+  // about whereabouts: the place test reads the quotes themselves.
+  const aboutPlace = topic === "location" || WHEREABOUTS_RE.test(quotes);
+  if (aboutPlace && hasDateAnchor(context)) {
     return { severity: "high", reason: "Concerns the witness's whereabouts on the date in question" };
   }
   if (topic === "time" || (features.times.a.length > 0 && features.times.b.length > 0)) {
     return { severity: "medium", reason: "Shifts the timeline on the date in question" };
+  }
+  if (aboutPlace) {
+    return { severity: "medium", reason: "Concerns access to a location" };
   }
   if (topic === "people") {
     return { severity: "medium", reason: "Concerns contact with third parties" };
